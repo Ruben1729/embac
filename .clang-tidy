@@ -1,0 +1,4 @@
+---
+# STM32 drivers intentionally access MMIO. Freestanding C has no Annex K.
+Checks: '-*,clang-analyzer-*,-clang-analyzer-core.FixedAddressDereference,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,google-build-using-namespace,google-explicit-constructor,google-global-names-in-headers,google-runtime-operator'
+WarningsAsErrors: '*'

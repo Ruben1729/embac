@@ -1,0 +1,62 @@
+[
+  {
+    "path": "cmsis-device-g4/Include/stm32g473xx.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-g4/master/Include/stm32g473xx.h",
+    "sha256": "8c5132b503fa12d56c242aa131cbfd1fa367ca2986be0eed41c29ca39e910932"
+  },
+  {
+    "path": "cmsis-device-g4/Include/system_stm32g4xx.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-g4/master/Include/system_stm32g4xx.h",
+    "sha256": "36304c07e9cee84064015ebd7ae517af6f466c466c1bbf5e342c57a296601db2"
+  },
+  {
+    "path": "cmsis-device-g4/LICENSE.md",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-g4/master/LICENSE.md",
+    "sha256": "44fd163ed2e04fe99f519f1093c2c39b21d9cc9371071de902ff0c2c8c3c57dc"
+  },
+  {
+    "path": "cmsis-device-wb/Include/stm32wb35xx.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-wb/master/Include/stm32wb35xx.h",
+    "sha256": "dc3c562e6b711df74bf9885b3a9daa146a66d861f67f849e69bc8f88be35152e"
+  },
+  {
+    "path": "cmsis-device-wb/Include/system_stm32wbxx.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-wb/master/Include/system_stm32wbxx.h",
+    "sha256": "baf0a0fca568258752098c2721fab303e4968c0a2bab566a87ef3009aa028bd6"
+  },
+  {
+    "path": "cmsis-device-wb/LICENSE.md",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-wb/master/LICENSE.md",
+    "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+  },
+  {
+    "path": "cmsis-core/Include/core_cm4.h",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/CMSIS/Core/Include/core_cm4.h",
+    "sha256": "6b355b3974b13104dac0c987aff54795a2c64e6e268c9a0e058fb3443b3406a3"
+  },
+  {
+    "path": "cmsis-core/Include/cmsis_version.h",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/CMSIS/Core/Include/cmsis_version.h",
+    "sha256": "184c19fd3ee73632edf35a0b4d49cd48be75fbf49e6ccb19d9db05fa83bea4b3"
+  },
+  {
+    "path": "cmsis-core/Include/cmsis_compiler.h",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/CMSIS/Core/Include/cmsis_compiler.h",
+    "sha256": "747c5edd04a88d4e228c7856750ec475908545c77464a162a305b38d9e362d82"
+  },
+  {
+    "path": "cmsis-core/Include/cmsis_gcc.h",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/CMSIS/Core/Include/cmsis_gcc.h",
+    "sha256": "2f92cd832b6f58e4d4803b28d7340443f5e46b0f357a307cda76a42a0e530108"
+  },
+  {
+    "path": "cmsis-core/Include/mpu_armv7.h",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/CMSIS/Core/Include/mpu_armv7.h",
+    "sha256": "29206b52ee02290ed6f5a5415ebd4187de802cf176d9b3cb844390d8e5571372"
+  },
+  {
+    "path": "cmsis-core/LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/ARM-software/CMSIS_5/develop/LICENSE.txt",
+    "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+  }
+]

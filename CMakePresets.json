@@ -1,0 +1,25 @@
+{
+  "version": 3,
+  "configurePresets": [
+    { "name": "arm", "hidden": true, "generator": "Ninja", "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "wb35", "inherits": "arm", "binaryDir": "${sourceDir}/build/wb35", "cacheVariables": { "STMINI_DEVICE": "stm32wb35ce" } },
+    { "name": "g473", "inherits": "arm", "binaryDir": "${sourceDir}/build/g473", "cacheVariables": { "STMINI_DEVICE": "stm32g473cc" } },
+    { "name": "host", "hidden": true, "generator": "Ninja", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "STMINI_HOST_TEST": "ON" } },
+    { "name": "host-wb35", "inherits": "host", "binaryDir": "${sourceDir}/build/host-wb35", "cacheVariables": { "STMINI_DEVICE": "stm32wb35ce" } },
+    { "name": "host-g473", "inherits": "host", "binaryDir": "${sourceDir}/build/host-g473", "cacheVariables": { "STMINI_DEVICE": "stm32g473cc" } },
+    { "name": "host-wb35-bluetooth", "inherits": "host-wb35", "binaryDir": "${sourceDir}/build/host-wb35-bluetooth",
+      "cacheVariables": { "STMINI_BUILD_BLUETOOTH": "ON", "STMINI_BUILD_EXAMPLES": "OFF" } }
+  ],
+  "buildPresets": [
+    { "name": "wb35", "configurePreset": "wb35" },
+    { "name": "g473", "configurePreset": "g473" },
+    { "name": "host-wb35", "configurePreset": "host-wb35" },
+    { "name": "host-g473", "configurePreset": "host-g473" },
+    { "name": "host-wb35-bluetooth", "configurePreset": "host-wb35-bluetooth" }
+  ],
+  "testPresets": [
+    { "name": "host-wb35", "configurePreset": "host-wb35", "output": { "outputOnFailure": true } },
+    { "name": "host-g473", "configurePreset": "host-g473", "output": { "outputOnFailure": true } },
+    { "name": "host-wb35-bluetooth", "configurePreset": "host-wb35-bluetooth", "output": { "outputOnFailure": true } }
+  ]
+}

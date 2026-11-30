@@ -1,0 +1,107 @@
+[
+  {
+    "path": "stm32_wpan_common.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/stm32_wpan_common.h",
+    "sha256": "0144319ce3766d1b308f9401bab435dd79fafe06192b650d381c8c1d849f54b8"
+  },
+  {
+    "path": "interface/patterns/ble_thread/tl/mbox_def.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/interface/patterns/ble_thread/tl/mbox_def.h",
+    "sha256": "0ee63b0173ab2c0887a9a69aafac576746aaee819854f8f80367fb1825428ebc"
+  },
+  {
+    "path": "interface/patterns/ble_thread/shci/shci.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/interface/patterns/ble_thread/shci/shci.h",
+    "sha256": "743954aba2e6fa2d8e17bbd44aa267ab1829f9d1e8e80b16d14f1e64a7ebea2a"
+  },
+  {
+    "path": "ble/core/ble_defs.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/ble_defs.h",
+    "sha256": "e5796f6a25edb6579a8ac67b2a35ccca9ba44304f76c69aae86e0d8b67edd8a5"
+  },
+  {
+    "path": "ble/core/ble_std.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/ble_std.h",
+    "sha256": "9a680ede2e87355f6f4643abaccb2f1f65e357e5a007edda72df5ae732e09589"
+  },
+  {
+    "path": "ble/core/template/ble_const.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/template/ble_const.h",
+    "sha256": "52225ee637c9df93726be00c4010330b9c8310396a959c071053cbf0af296dca"
+  },
+  {
+    "path": "ble/core/template/osal.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/template/osal.h",
+    "sha256": "424f7648d1508297fb1312029b0d88e7439a158e35873282887b18d2b2defbb9"
+  },
+  {
+    "path": "ble/core/template/compiler.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/template/compiler.h",
+    "sha256": "f40edb66841255cad62d9d9f9945ad109035e16b9f35bc326659ed7dd1848b1f"
+  },
+  {
+    "path": "ble/core/auto/ble_gatt_aci.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_gatt_aci.h",
+    "sha256": "2d063eeda124e67ef2f2a9b0f3081bb6c82959ff801fe19767fec8479cabd297"
+  },
+  {
+    "path": "ble/core/auto/ble_gatt_aci.c",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_gatt_aci.c",
+    "sha256": "edf77f699f023184f18614f5d3a0adf9e0f519fac24a27e99844cbf430f69cad"
+  },
+  {
+    "path": "ble/core/auto/ble_gap_aci.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_gap_aci.h",
+    "sha256": "eda9f7ee5a886a4aea0f337878736f2d338df76786b26112e7a78a8206bd388d"
+  },
+  {
+    "path": "ble/core/auto/ble_gap_aci.c",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_gap_aci.c",
+    "sha256": "d20549ae9fdadf48d27f8f0012f1f2c3d8fc9a7742e6785df76140acd57ab3be"
+  },
+  {
+    "path": "ble/core/auto/ble_hal_aci.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_hal_aci.h",
+    "sha256": "535d2ae24b7021e23df5187ef63ed5fffcb864e8ea12fdafe563aa199ab19a73"
+  },
+  {
+    "path": "ble/core/auto/ble_hal_aci.c",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_hal_aci.c",
+    "sha256": "136efaa5741932d65209cf52da5269bdc1f44622f93871d13bab7bd474c69474"
+  },
+  {
+    "path": "ble/core/auto/ble_hci_le.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_hci_le.h",
+    "sha256": "c67afd0ca4b8e2b2cd7a0b3725bd05edb5decb5c7dbbbca89dd8911c9a59cc6e"
+  },
+  {
+    "path": "ble/core/auto/ble_hci_le.c",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_hci_le.c",
+    "sha256": "43179d4c468e933efdb25752cb843707daff6c7279cdd89c0b03d5f1b6f1814b"
+  },
+  {
+    "path": "ble/core/auto/ble_types.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_types.h",
+    "sha256": "a884a1f468e6fe297d5b7092559ea8a12cfde5afc812b634b1ea75dbfc4e36aa"
+  },
+  {
+    "path": "ble/core/auto/ble_events.h",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/ble/core/auto/ble_events.h",
+    "sha256": "4eb3d1990732ebc9df49c4f6eba61acbaa543716c6ce1dab3491b3e9c707d4a0"
+  },
+  {
+    "path": "LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Middlewares/ST/STM32_WPAN/LICENSE.md",
+    "sha256": "9c18c37f3f34ecedea26d9391a8541ba4a250eaed8c512679eb3171b877857cb"
+  },
+  {
+    "path": "wireless/stm32wb3x_BLE_Stack_full_fw.bin",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Projects/STM32WB_Copro_Wireless_Binaries/STM32WB3x/stm32wb3x_BLE_Stack_full_fw.bin",
+    "sha256": "0ba484c461ef8e3003d1e7595b493b29b9ea54b947b4f71c1e5712909ddc7fc6"
+  },
+  {
+    "path": "wireless/Release_Notes.html",
+    "url": "https://raw.githubusercontent.com/STMicroelectronics/STM32CubeWB/v1.22.0/Projects/STM32WB_Copro_Wireless_Binaries/STM32WB3x/Release_Notes.html",
+    "sha256": "22f8e3fffdaa94e6a669a8009b32035214dcc5b0132b0701fc5f032e4f8ffe94"
+  }
+]

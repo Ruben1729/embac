@@ -1,0 +1,8 @@
+---
+BasedOnStyle: Google
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+IndentWidth: 4
+PenaltyBreakAssignment: 30
+TabWidth: 4
+UseTab: ForIndentation
