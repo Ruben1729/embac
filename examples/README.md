@@ -1,8 +1,8 @@
-# stmini API examples
+# embac API examples
 
-These **C11 examples** compile against stmini's HAL and selected device backend. CMake builds them as the `stmini_examples` object library. They are reusable helper functions; standalone firmware still supplies startup code, vectors, a time source, and application logic.
+These **C11 examples** compile against embac's HAL and selected device backend. CMake builds them as the `embac_examples` object library. They are reusable helper functions; standalone firmware still supplies startup code, vectors, a time source, and application logic.
 
-The hardware documentation guided the initial peripheral categories only. Examples use caller-supplied instances, pins, clocks, and parameters, with no product protocol, connector names, or fixed MCU assignments. Bluetooth remains deferred. DMA is included to explore its composition with UART.
+The hardware documentation guided the peripheral categories. Examples use caller-supplied instances, pins, clocks, and parameters, with no product protocol, connector names, or fixed MCU assignments, so the same example code compiles across STM32 (`stm32wb35ce`, `stm32g473cc`) and Nordic nRF (`nrf54lm20a`).
 
 | Folder | Focus |
 | --- | --- |
@@ -12,34 +12,35 @@ The hardware documentation guided the initial peripheral categories only. Exampl
 | [i2c](i2c/README.md) | Controller and target configuration |
 | [comparator](comparator/README.md) | Analog comparison with an internal DAC reference |
 | [dac](dac/README.md) | Internal-reference channel configuration |
-| [rcc](rcc/README.md) | Clock sources and bus dividers |
-| [exti](exti/README.md) | External-interrupt input and bounded wait |
+| [rcc](rcc/README.md) | Portable clock sources, crystals, dividers, and target frequencies |
+| [exti](exti/README.md) | External-interrupt input (STM32 EXTI / nRF GPIOTE) and bounded wait |
+| [bluetooth](bluetooth/README.md) | Unified Bluetooth LE peripheral GAP/GATT service (compiled when `EMBAC_BUILD_BLUETOOTH=ON`) |
 
 ## Configuration convention
 
 All peripherals use `config`, `with_*`, and `build`:
 
 ```c
-stmini_uart_config_t config = stmini_uart_config(instance);
-stmini_uart_with_clocks(&config, clocks);
-stmini_uart_with_tx_pin(&config, tx_pin);
-stmini_uart_with_rx_pin(&config, rx_pin);
-stmini_uart_with_baudrate(&config, baudrate);
-stmini_uart_with_flow_control(&config, STMINI_UART_FLOW_CONTROL_NONE);
+embac_uart_config_t config = embac_uart_config(instance);
+embac_uart_with_clocks(&config, clocks);
+embac_uart_with_tx_pin(&config, tx_pin);
+embac_uart_with_rx_pin(&config, rx_pin);
+embac_uart_with_baudrate(&config, baudrate);
+embac_uart_with_flow_control(&config, EMBAC_UART_FLOW_CONTROL_NONE);
 
-stmini_status_t status = stmini_uart_build(&config, uart);
-if (status != STMINI_OK) {
+embac_status_t status = embac_uart_build(&config, uart);
+if (status != EMBAC_OK) {
     return status;
 }
 ```
 
-- `stmini_<driver>_config(instance)` returns configuration in memory.
-- `stmini_<driver>_with_*(...)` changes that configuration without touching hardware. Invalid or unsupported combinations are reported by `build()`.
-- `stmini_<driver>_build(&config, &driver)` validates, claims resources, and initializes the driver. Failure leaves the output handle unchanged and releases resources claimed during that attempt.
+- `embac_<driver>_config(instance)` returns configuration in memory.
+- `embac_<driver>_with_*(...)` changes that configuration without touching hardware. Invalid or unsupported combinations are reported by `build()`.
+- `embac_<driver>_build(&config, &driver)` validates, claims resources, and initializes the driver. Failure leaves the output handle unchanged and releases resources claimed during that attempt.
 - The driver copies the configuration it needs; it does not retain a pointer to a local configuration object.
 - All handles use caller-owned storage and explicit `deinit()`. Live handles must remain at stable addresses and must not be copied. No heap is required.
 
-Status values used here include `STMINI_OK`, `STMINI_ERROR_INVALID_CONFIGURATION`, `STMINI_ERROR_UNSUPPORTED`, and `STMINI_ERROR_RESOURCE_BUSY`. Transfer results may also report timeout, cancellation, or hardware errors. Functions return their status to the caller or explicitly check it; successful initialization must be checked before use.
+Status values used here include `EMBAC_OK`, `EMBAC_ERROR_INVALID_CONFIGURATION`, `EMBAC_ERROR_UNSUPPORTED`, and `EMBAC_ERROR_RESOURCE_BUSY`. Transfer results may also report timeout, cancellation, or hardware errors. Functions return their status to the caller or explicitly check it; successful initialization must be checked before use.
 
 ## Ownership and composition
 

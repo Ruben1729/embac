@@ -8,13 +8,13 @@ These C11 examples compile against the HAL. See the [common conventions](../READ
 | Interrupt | [interrupt.c](interrupt.c) | UART ISR moves bytes | Start returns promptly; callback reports completion |
 | DMA | [dma.c](dma.c) | DMA moves bytes; UART/DMA IRQs handle completion/errors | Same nonblocking transfer API and callbacks |
 
-[common.h](common.h) supplies caller-selected instance/pins/clocks/baud rate and a common 8N1 configuration with flow control disabled. Those are example framing choices, not a product protocol. Each mode adds its execution settings and calls `stmini_uart_build()`. Change the common configuration functions to explore parity, framing, or hardware flow control; RTS/CTS would also require valid pin routes.
+[common.h](common.h) supplies caller-selected instance/pins/clocks/baud rate and a common 8N1 configuration with flow control disabled. Those are example framing choices, not a product protocol. Each mode adds its execution settings and calls `embac_uart_build()`. Change the common configuration functions to explore parity, framing, or hardware flow control; RTS/CTS would also require valid pin routes.
 
-The public mode values are `STMINI_UART_MODE_BLOCKING`, `STMINI_UART_MODE_INTERRUPT`, and `STMINI_UART_MODE_DMA`. Backends reject unsupported modes or invalid combinations. A configured handle uses its selected mode; switching modes requires releasing and reconstructing it.
+The public mode values are `EMBAC_UART_MODE_BLOCKING`, `EMBAC_UART_MODE_INTERRUPT`, and `EMBAC_UART_MODE_DMA`. Backends reject unsupported modes or invalid combinations. A configured handle uses its selected mode; switching modes requires releasing and reconstructing it.
 
 ## Blocking
 
-`stmini_uart_write_blocking()` and `stmini_uart_read_blocking()` take an explicit timeout and an output byte count. Success means the entire requested buffer was processed; errors/timeouts still report partial progress. Each timeout covers the whole operation, not a fresh timeout for each byte.
+`embac_uart_write_blocking()` and `embac_uart_read_blocking()` take an explicit timeout and an output byte count. Success means the entire requested buffer was processed; errors/timeouts still report partial progress. Each timeout covers the whole operation, not a fresh timeout for each byte.
 
 TX success waits until the final stop bit has left the UART. A partial/error TX byte count describes bytes accepted by the peripheral, not a guarantee that all of them reached the wire. RX counts describe bytes stored in the destination. Returning an error does not undo bytes already transmitted or consumed. The driver stops accessing the caller's buffers before returning.
 
@@ -25,24 +25,24 @@ TX success waits until the final stop bit has left the UART. A partial/error TX 
 Combine [interrupt.c](interrupt.c) with [async.c](async.c). The mode configuration sets an interrupt priority. The nonblocking transfer signatures are:
 
 ```c
-stmini_status_t stmini_uart_write_async(
-    stmini_uart_t *uart,
+embac_status_t embac_uart_write_async(
+    embac_uart_t *uart,
     const uint8_t *data,
     size_t length,
-    void (*complete)(void *user, stmini_status_t status, size_t transferred),
+    void (*complete)(void *user, embac_status_t status, size_t transferred),
     void *user);
 
-stmini_status_t stmini_uart_read_async(
-    stmini_uart_t *uart,
+embac_status_t embac_uart_read_async(
+    embac_uart_t *uart,
     uint8_t *data,
     size_t length,
-    void (*complete)(void *user, stmini_status_t status, size_t transferred),
+    void (*complete)(void *user, embac_status_t status, size_t transferred),
     void *user);
 ```
 
 A start status describes acceptance, not transfer success. A rejected start borrows no buffer and calls no callback. Every accepted transfer reports exactly one terminal callback: success, cancellation, or hardware error, with a byte count. An accepted transfer can finish before the start call returns; `async.c` prepares completion state before starting it.
 
-Callbacks normally run in interrupt context. `stmini_uart_abort()` may deliver cancellation callbacks in its caller's context. Callbacks must be short and nonblocking. The example callback publishes a status/count using a C11 release/acquire atomic flag; the foreground consumes it through `example_uart_take_tx_result()` or `example_uart_take_rx_result()`. The example requires lock-free atomic bool, asserted in `async.c`, rather than assuming `volatile` synchronizes foreground and ISR code.
+Callbacks normally run in interrupt context. `embac_uart_abort()` may deliver cancellation callbacks in its caller's context. Callbacks must be short and nonblocking. The example callback publishes a status/count using a C11 release/acquire atomic flag; the foreground consumes it through `example_uart_take_tx_result()` or `example_uart_take_rx_result()`. The example requires lock-free atomic bool, asserted in `async.c`, rather than assuming `volatile` synchronizes foreground and ISR code.
 
 The application is the single foreground owner of each context. TX and RX may run concurrently, with one active transfer per direction. The example also requires consuming a direction's previous result before starting its next transfer, so results cannot be silently overwritten. No RTOS or event queue is required.
 
@@ -61,16 +61,16 @@ The start calls have no hidden deadline service. The application tracks its own 
 
 ## DMA composition
 
-Combine [dma.c](dma.c), [dma.h](dma.h), [async.c](async.c), and [../dma/channel.c](../dma/channel.c).
+On STM32, combine [dma.c](dma.c), [dma.h](dma.h), [async.c](async.c), and [../dma/channel.c](../dma/channel.c) to attach external `DMA1`/`DMA2` channels. On Nordic nRF54LM20A, `UARTE` has built-in EasyDMA: use [interrupt.c](interrupt.c) (or `EMBAC_UART_MODE_DMA` without `with_tx_dma`/`with_rx_dma`), and ensure transfer buffers reside in Data RAM (`0x20000000`–`0x20080000`).
 
-The example explicitly creates two independent DMA channels through their configuration API. UART configuration then attaches them:
+The STM32 example explicitly creates two independent DMA channels through their configuration API. UART configuration then attaches them:
 
 ```c
-stmini_uart_config_t config = example_uart_config(settings);
-stmini_uart_with_mode(&config, STMINI_UART_MODE_DMA);
-stmini_uart_with_interrupt_priority(&config, settings->interrupt_priority);
-stmini_uart_with_tx_dma(&config, &context->tx_dma);
-stmini_uart_with_rx_dma(&config, &context->rx_dma);
+embac_uart_config_t config = example_uart_config(settings);
+embac_uart_with_mode(&config, EMBAC_UART_MODE_DMA);
+embac_uart_with_interrupt_priority(&config, settings->interrupt_priority);
+embac_uart_with_tx_dma(&config, &context->tx_dma);
+embac_uart_with_rx_dma(&config, &context->rx_dma);
 ```
 
 The DMA API owns channel allocation, arbitration priority, and DMA interrupt dispatch. The UART backend binds requests and programs transfer direction, UART register address, byte widths for this 8N1 example, and memory increment behavior. Device metadata validates channel/request compatibility. While attached, channels are exclusively bound to that UART. Applications do not separately start DMA on them.
@@ -87,10 +87,10 @@ The selected device/BSP installs vector forwarding before transfers start. Gener
 
 | Interrupt source | Forwarding hook |
 | --- | --- |
-| Selected UART, interrupt mode | `example_uart_irq(port)` → `stmini_uart_on_irq()` |
-| Selected UART, DMA mode | `example_uart_irq(&context->async)` → `stmini_uart_on_irq()` |
-| Selected TX DMA channel | `example_uart_tx_dma_irq(context)` → `stmini_dma_channel_on_irq()` |
-| Selected RX DMA channel | `example_uart_rx_dma_irq(context)` → `stmini_dma_channel_on_irq()` |
+| Selected UART, interrupt mode (and nRF EasyDMA) | `example_uart_irq(port)` → `embac_uart_on_irq()` |
+| Selected UART, STM32 external DMA mode | `example_uart_irq(&context->async)` → `embac_uart_on_irq()` |
+| Selected STM32 TX DMA channel | `example_uart_tx_dma_irq(context)` → `embac_dma_channel_on_irq()` |
+| Selected STM32 RX DMA channel | `example_uart_rx_dma_irq(context)` → `embac_dma_channel_on_irq()` |
 
 For a shared vector, dispatch all relevant live instances. Driver initialization/deinitialization must enable/disable its sources and maintain live routing without removing another instance's handler.
 
@@ -98,6 +98,6 @@ For a shared vector, dispatch all relevant live instances. Driver initialization
 
 Zero-initialize example contexts before first open and keep their addresses stable. The UART, callbacks, user context, buffers, clock tree, and any DMA channels must remain valid while transfers can use them. After completion, the backend has released its borrow of the transfer buffer. The driver must not access that buffer again.
 
-`stmini_uart_abort(uart, timeout_ms)` cancels both directions and quiesces hardware/callbacks. On success, any outstanding terminal callbacks have finished, no further callbacks for those transfers will run, and buffers can be reused. If it fails, retain the context, buffers, and dependencies and retry recovery. Calling `deinit()` directly while a transfer is active must report busy.
+`embac_uart_abort(uart, timeout_ms)` cancels both directions and quiesces hardware/callbacks. On success, any outstanding terminal callbacks have finished, no further callbacks for those transfers will run, and buffers can be reused. If it fails, retain the context, buffers, and dependencies and retry recovery. Calling `deinit()` directly while a transfer is active must report busy.
 
 The example close operation checks abort before deinitializing UART. DMA cleanup then releases RX and TX channels. Partial initialization failures release only successfully initialized handles; if cleanup fails, flags retain which resources are still owned so the caller can retry close without losing their storage. A cleanup failure takes precedence over the original initialization failure.
