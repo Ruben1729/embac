@@ -1,19 +1,19 @@
 #include "internal.h"
 
-stmini_uart_t* stmini_uart_owners[2];
-stmini_i2c_t* stmini_i2c_owners[3];
-stmini_dma_channel_t* stmini_dma_owners[16];
-stmini_dac_channel_t* stmini_dac_owners[2];
-stmini_comparator_t* stmini_comp_owners[2];
-stmini_exti_input_t* stmini_exti_owners[16];
-stmini_clocks_t* stmini_active_clocks;
-uint32_t stmini_clock_users;
+embac_uart_t* embac_uart_owners[2];
+embac_i2c_t* embac_i2c_owners[3];
+embac_dma_channel_t* embac_dma_owners[16];
+embac_dac_channel_t* embac_dac_owners[2];
+embac_comparator_t* embac_comp_owners[2];
+embac_exti_input_t* embac_exti_owners[16];
+embac_clocks_t* embac_active_clocks;
+uint32_t embac_clock_users;
 static const void* pin_owners[128];
 static uint8_t irq_users[128], irq_priorities[128];
-static stmini_now_ms_fn now_source;
+static embac_now_ms_fn now_source;
 static void* now_user;
 
-const char* stmini_status_string(stmini_status_t status) {
+const char* embac_status_string(embac_status_t status) {
 	static const char* const names[] = {"ok",
 	                                    "invalid configuration",
 	                                    "unsupported",
@@ -29,8 +29,8 @@ const char* stmini_status_string(stmini_status_t status) {
 	return (unsigned)status < sizeof(names) / sizeof(names[0]) ? names[status]
 	                                                           : "unknown";
 }
-uint32_t stmini_lock(void) {
-#ifdef STMINI_HOST_TEST
+uint32_t embac_lock(void) {
+#ifdef EMBAC_HOST_TEST
 	return 0u;
 #else
 	uint32_t previous = __get_PRIMASK();
@@ -39,59 +39,59 @@ uint32_t stmini_lock(void) {
 	return previous;
 #endif
 }
-void stmini_unlock(uint32_t previous) {
-#ifdef STMINI_HOST_TEST
+void embac_unlock(uint32_t previous) {
+#ifdef EMBAC_HOST_TEST
 	(void)previous;
 #else
 	__DMB();
 	__set_PRIMASK(previous);
 #endif
 }
-stmini_status_t stmini_time_set_source(stmini_now_ms_fn source, void* user) {
+embac_status_t embac_time_set_source(embac_now_ms_fn source, void* user) {
 	if (source == NULL)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
-	uint32_t key = stmini_lock();
-	if (stmini_active_clocks != NULL) {
-		stmini_unlock(key);
-		return STMINI_ERROR_RESOURCE_BUSY;
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
+	uint32_t key = embac_lock();
+	if (embac_active_clocks != NULL) {
+		embac_unlock(key);
+		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
 	now_source = source;
 	now_user = user;
-	stmini_unlock(key);
-	return STMINI_OK;
+	embac_unlock(key);
+	return EMBAC_OK;
 }
-bool stmini_time_ready(void) { return now_source != NULL; }
-uint32_t stmini_time_now_ms(void) {
+bool embac_time_ready(void) { return now_source != NULL; }
+uint32_t embac_time_now_ms(void) {
 	return now_source != NULL ? now_source(now_user) : 0u;
 }
-stmini_status_t stmini_timeout_valid(uint32_t ms) {
-	if (!stmini_time_ready())
-		return STMINI_ERROR_NOT_INITIALIZED;
-	return ms <= INT32_MAX ? STMINI_OK : STMINI_ERROR_INVALID_CONFIGURATION;
+embac_status_t embac_timeout_valid(uint32_t ms) {
+	if (!embac_time_ready())
+		return EMBAC_ERROR_NOT_INITIALIZED;
+	return ms <= INT32_MAX ? EMBAC_OK : EMBAC_ERROR_INVALID_CONFIGURATION;
 }
-bool stmini_expired(uint32_t start, uint32_t ms) {
-	return (uint32_t)(stmini_time_now_ms() - start) >= ms;
+bool embac_expired(uint32_t start, uint32_t ms) {
+	return (uint32_t)(embac_time_now_ms() - start) >= ms;
 }
-void stmini_poll(void) {
-#ifdef STMINI_HOST_TEST
-	stmini_test_poll();
+void embac_poll(void) {
+#ifdef EMBAC_HOST_TEST
+	embac_test_poll();
 #else
 	__NOP();
 #endif
 }
-stmini_status_t stmini_wait_bits(volatile uint32_t* reg, uint32_t mask,
+embac_status_t embac_wait_bits(volatile uint32_t* reg, uint32_t mask,
                                  uint32_t value, uint32_t start,
                                  uint32_t timeout_ms) {
 	while ((*reg & mask) != value) {
-		if (stmini_expired(start, timeout_ms))
-			return STMINI_ERROR_TIMEOUT;
-		stmini_poll();
+		if (embac_expired(start, timeout_ms))
+			return EMBAC_ERROR_TIMEOUT;
+		embac_poll();
 	}
-	return STMINI_OK;
+	return EMBAC_OK;
 }
-void stmini_clear_flags(volatile uint32_t* clear, volatile uint32_t* status,
+void embac_clear_flags(volatile uint32_t* clear, volatile uint32_t* status,
                         uint32_t mask) {
-#ifdef STMINI_HOST_TEST
+#ifdef EMBAC_HOST_TEST
 	uint32_t before = *status;
 	*clear = mask;
 	*status = before & ~mask;
@@ -100,46 +100,51 @@ void stmini_clear_flags(volatile uint32_t* clear, volatile uint32_t* status,
 	*clear = mask;
 #endif
 }
-bool stmini_clocks_valid(const stmini_clocks_t* clocks) {
-	return clocks != NULL && clocks == stmini_active_clocks &&
+bool embac_clocks_valid(const embac_clocks_t* clocks) {
+	return clocks != NULL && clocks == embac_active_clocks &&
 	       clocks->_self == clocks;
 }
-stmini_status_t stmini_clock_acquire(const stmini_clocks_t* clocks) {
-	if (!stmini_clocks_valid(clocks))
-		return STMINI_ERROR_NOT_INITIALIZED;
-	++stmini_clock_users;
-	return STMINI_OK;
+embac_status_t embac_clock_acquire(const embac_clocks_t* clocks) {
+	if (!embac_clocks_valid(clocks))
+		return EMBAC_ERROR_NOT_INITIALIZED;
+	++embac_clock_users;
+	return EMBAC_OK;
 }
-void stmini_clock_release(const stmini_clocks_t* clocks) {
-	if (stmini_clocks_valid(clocks) && stmini_clock_users != 0u)
-		--stmini_clock_users;
+void embac_clock_release(const embac_clocks_t* clocks) {
+	if (embac_clocks_valid(clocks) && embac_clock_users != 0u)
+		--embac_clock_users;
 }
-bool stmini_device_pin_available(stmini_pin_t pin) {
-	return pin < 128u &&
-	       (stmini_ports[pin >> 4u].mask & (1u << (pin & 15u))) != 0u;
+static unsigned pin_slot(embac_pin_t pin) {
+	return (EMBAC_PIN_PORT(pin) << 4u) | EMBAC_PIN_INDEX(pin);
 }
-bool stmini_pin_owned(stmini_pin_t pin, const void* owner) {
-	return pin < 128u && pin_owners[pin] == owner;
+bool embac_device_pin_available(embac_pin_t pin) {
+	unsigned port = EMBAC_PIN_PORT(pin), index = EMBAC_PIN_INDEX(pin);
+	return port < 8u && index < 16u &&
+	       (embac_ports[port].mask & (1u << index)) != 0u;
 }
-stmini_status_t stmini_pin_claim(stmini_pin_t pin, const void* owner,
-                                 bool allow_reserved) {
-	if (!stmini_device_pin_available(pin) || owner == NULL)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
-	unsigned port = pin >> 4u, index = pin & 15u;
-	if (!allow_reserved && (stmini_ports[port].reserved & (1u << index)))
-		return STMINI_ERROR_UNSUPPORTED;
-	if (pin_owners[pin] != NULL)
-		return STMINI_ERROR_RESOURCE_BUSY;
-	pin_owners[pin] = owner;
+bool embac_pin_owned(embac_pin_t pin, const void* owner) {
+	return embac_device_pin_available(pin) && pin_owners[pin_slot(pin)] == owner;
+}
+embac_status_t embac_pin_claim(embac_pin_t pin, const void* owner,
+                               bool allow_reserved) {
+	if (!embac_device_pin_available(pin) || owner == NULL)
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
+	unsigned port = EMBAC_PIN_PORT(pin), index = EMBAC_PIN_INDEX(pin);
+	if (!allow_reserved && (embac_ports[port].reserved & (1u << index)))
+		return EMBAC_ERROR_UNSUPPORTED;
+	unsigned slot = pin_slot(pin);
+	if (pin_owners[slot] != NULL)
+		return EMBAC_ERROR_RESOURCE_BUSY;
+	pin_owners[slot] = owner;
 	RCC->AHB2ENR |= 1u << port;
 	(void)RCC->AHB2ENR;
-	return STMINI_OK;
+	return EMBAC_OK;
 }
-void stmini_pin_mode(stmini_pin_t pin, uint8_t mode, bool open_drain,
-                     stmini_gpio_pull_t pull, stmini_gpio_speed_t speed,
-                     uint8_t af) {
-	GPIO_TypeDef* port = stmini_ports[pin >> 4u].regs;
-	unsigned index = pin & 15u, shift = index * 2u;
+void embac_pin_mode(embac_pin_t pin, uint8_t mode, bool open_drain,
+                    embac_gpio_pull_t pull, embac_gpio_speed_t speed,
+                    uint8_t af) {
+	GPIO_TypeDef* port = embac_ports[EMBAC_PIN_PORT(pin)].regs;
+	unsigned index = EMBAC_PIN_INDEX(pin), shift = index * 2u;
 	port->OTYPER = (port->OTYPER & ~(1u << index)) |
 	               ((uint32_t)open_drain << index);
 	port->PUPDR = (port->PUPDR & ~(3u << shift)) | ((uint32_t)pull << shift);
@@ -150,12 +155,12 @@ void stmini_pin_mode(stmini_pin_t pin, uint8_t mode, bool open_drain,
 	                         ((uint32_t)af << afshift);
 	port->MODER = (port->MODER & ~(3u << shift)) | ((uint32_t)mode << shift);
 }
-void stmini_pin_release(stmini_pin_t pin, const void* owner) {
-	if (pin < 128u && pin_owners[pin] == owner) {
-		stmini_pin_mode(pin, 3u, false, STMINI_GPIO_PULL_NONE,
-		                STMINI_GPIO_SPEED_LOW, 0u);
-		pin_owners[pin] = NULL;
-		unsigned port = pin >> 4u;
+void embac_pin_release(embac_pin_t pin, const void* owner) {
+	if (embac_device_pin_available(pin) && pin_owners[pin_slot(pin)] == owner) {
+		embac_pin_mode(pin, 3u, false, EMBAC_GPIO_PULL_NONE,
+		               EMBAC_GPIO_SPEED_LOW, 0u);
+		pin_owners[pin_slot(pin)] = NULL;
+		unsigned port = EMBAC_PIN_PORT(pin);
 		bool used = false;
 		for (unsigned i = port * 16u; i < (port + 1u) * 16u; ++i)
 			if (pin_owners[i])
@@ -164,104 +169,105 @@ void stmini_pin_release(stmini_pin_t pin, const void* owner) {
 			RCC->AHB2ENR &= ~(1u << port);
 	}
 }
-void stmini_pin_write(stmini_pin_t pin, bool high) {
-	GPIO_TypeDef* port = stmini_ports[pin >> 4u].regs;
-	uint32_t bit = 1u << (pin & 15u);
+void embac_pin_write(embac_pin_t pin, bool high) {
+	GPIO_TypeDef* port = embac_ports[EMBAC_PIN_PORT(pin)].regs;
+	uint32_t bit = 1u << EMBAC_PIN_INDEX(pin);
 	port->BSRR = high ? bit : bit << 16u;
-#ifdef STMINI_HOST_TEST
+#ifdef EMBAC_HOST_TEST
 	port->ODR = high ? port->ODR | bit : port->ODR & ~bit;
 #endif
 }
-bool stmini_pin_read(stmini_pin_t pin) {
-	return (stmini_ports[pin >> 4u].regs->IDR & (1u << (pin & 15u))) != 0u;
+bool embac_pin_read(embac_pin_t pin) {
+	return (embac_ports[EMBAC_PIN_PORT(pin)].regs->IDR &
+	        (1u << EMBAC_PIN_INDEX(pin))) != 0u;
 }
-bool stmini_owner_used(const void* owner) {
+bool embac_owner_used(const void* owner) {
 	if (owner == NULL)
 		return true;
-	if (stmini_active_clocks == owner)
+	if (embac_active_clocks == owner)
 		return true;
 	for (unsigned i = 0; i < 128u; ++i)
 		if (pin_owners[i] == owner)
 			return true;
 	for (unsigned i = 0; i < 16u; ++i)
-		if (stmini_dma_owners[i] == owner || stmini_exti_owners[i] == owner)
+		if (embac_dma_owners[i] == owner || embac_exti_owners[i] == owner)
 			return true;
 	for (unsigned i = 0; i < 3u; ++i)
-		if (stmini_i2c_owners[i] == owner)
+		if (embac_i2c_owners[i] == owner)
 			return true;
 	for (unsigned i = 0; i < 2u; ++i)
-		if (stmini_uart_owners[i] == owner || stmini_dac_owners[i] == owner ||
-		    stmini_comp_owners[i] == owner)
+		if (embac_uart_owners[i] == owner || embac_dac_owners[i] == owner ||
+		    embac_comp_owners[i] == owner)
 			return true;
 	return false;
 }
-const stmini_route_t* stmini_find_route(const stmini_route_t* routes,
-                                        size_t count, stmini_pin_t pin,
+const embac_route_t* embac_find_route(const embac_route_t* routes,
+                                        size_t count, embac_pin_t pin,
                                         uint8_t signal) {
 	for (size_t i = 0; i < count; ++i)
 		if (routes[i].pin == pin && routes[i].signal == signal)
 			return &routes[i];
 	return NULL;
 }
-stmini_status_t stmini_irq_acquire(uint8_t irq, uint8_t priority) {
-#ifdef STMINI_DEFAULT_IRQ_HANDLERS
-	extern void stmini_vectors_link(void);
-	stmini_vectors_link();
+embac_status_t embac_irq_acquire(uint8_t irq, uint8_t priority) {
+#ifdef EMBAC_DEFAULT_IRQ_HANDLERS
+	extern void embac_vectors_link(void);
+	embac_vectors_link();
 #endif
 	if (irq >= 128u || priority >= 16u)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	if (irq_users[irq] && irq_priorities[irq] != priority)
-		return STMINI_ERROR_RESOURCE_BUSY;
+		return EMBAC_ERROR_RESOURCE_BUSY;
 	if (irq_users[irq] == UINT8_MAX)
-		return STMINI_ERROR_RESOURCE_BUSY;
+		return EMBAC_ERROR_RESOURCE_BUSY;
 	if (irq_users[irq]++ == 0u) {
 		irq_priorities[irq] = priority;
-#ifdef STMINI_HOST_TEST
-		stmini_test_irq_enabled[irq] = true;
+#ifdef EMBAC_HOST_TEST
+		embac_test_irq_enabled[irq] = true;
 #else
 		NVIC_ClearPendingIRQ((IRQn_Type)irq);
 		NVIC_SetPriority((IRQn_Type)irq, priority);
 		NVIC_EnableIRQ((IRQn_Type)irq);
 #endif
 	}
-	return STMINI_OK;
+	return EMBAC_OK;
 }
-void stmini_irq_release(uint8_t irq) {
+void embac_irq_release(uint8_t irq) {
 	if (irq < 128u && irq_users[irq] && --irq_users[irq] == 0u) {
-#ifdef STMINI_HOST_TEST
-		stmini_test_irq_enabled[irq] = false;
+#ifdef EMBAC_HOST_TEST
+		embac_test_irq_enabled[irq] = false;
 #else
 		NVIC_DisableIRQ((IRQn_Type)irq);
 		NVIC_ClearPendingIRQ((IRQn_Type)irq);
 #endif
 	}
 }
-uint8_t stmini_exti_irq(unsigned line) {
+uint8_t embac_exti_irq(unsigned line) {
 	static const uint8_t single[] = {EXTI0_IRQn, EXTI1_IRQn, EXTI2_IRQn,
 	                                 EXTI3_IRQn, EXTI4_IRQn};
 	return line < 5u    ? single[line]
 	       : line < 10u ? EXTI9_5_IRQn
 	                    : EXTI15_10_IRQn;
 }
-void stmini_dispatch_irq(uint8_t irq) {
+void embac_dispatch_irq(uint8_t irq) {
 	for (unsigned i = 0; i < 2u; ++i)
-		if (stmini_uart_owners[i] && stmini_uarts[i]->irq == irq)
-			stmini_uart_on_irq(stmini_uart_owners[i]);
+		if (embac_uart_owners[i] && embac_uarts[i]->irq == irq)
+			embac_uart_on_irq(embac_uart_owners[i]);
 	for (unsigned i = 0; i < 3u; ++i)
-		if (stmini_i2c_owners[i] && (stmini_i2cs[i]->event_irq == irq ||
-		                             stmini_i2cs[i]->error_irq == irq))
-			stmini_i2c_target_on_irq(stmini_i2c_owners[i]);
+		if (embac_i2c_owners[i] && (embac_i2cs[i]->event_irq == irq ||
+		                             embac_i2cs[i]->error_irq == irq))
+			embac_i2c_target_on_irq(embac_i2c_owners[i]);
 	for (unsigned i = 0; i < 16u; ++i)
-		if (stmini_dma_owners[i] && stmini_dmas[i]->irq == irq)
-			stmini_dma_channel_on_irq(stmini_dma_owners[i]);
+		if (embac_dma_owners[i] && embac_dmas[i]->irq == irq)
+			embac_dma_channel_on_irq(embac_dma_owners[i]);
 	for (unsigned i = 0; i < 16u; ++i)
-		if (stmini_exti_owners[i] && stmini_exti_irq(i) == irq) {
-			stmini_exti_on_irq();
+		if (embac_exti_owners[i] && embac_exti_irq(i) == irq) {
+			embac_exti_on_irq();
 			break;
 		}
 }
 
-void stmini_device_on_irq(uint32_t irqn) {
+void embac_device_on_irq(uint32_t irqn) {
 	if (irqn < 128u)
-		stmini_dispatch_irq((uint8_t)irqn);
+		embac_dispatch_irq((uint8_t)irqn);
 }

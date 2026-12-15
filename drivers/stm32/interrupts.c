@@ -1,18 +1,18 @@
 #include "internal.h"
 /* Strong optional handlers override startup weak aliases. The anchor forces
- * archive extraction. Disable STMINI_DEFAULT_IRQ_HANDLERS for custom vectors.
+ * archive extraction. Disable EMBAC_DEFAULT_IRQ_HANDLERS for custom vectors.
  */
-void stmini_vectors_link(void) {}
-#ifdef STMINI_DEFAULT_IRQ_HANDLERS
+void embac_vectors_link(void) {}
+#ifdef EMBAC_DEFAULT_IRQ_HANDLERS
 #define HANDLER(name) \
-	void name##_IRQHandler(void) { stmini_dispatch_irq(name##_IRQn); }
+	void name##_IRQHandler(void) { embac_dispatch_irq(name##_IRQn); }
 HANDLER(USART1)
 HANDLER(LPUART1)
 HANDLER(I2C1_EV)
 HANDLER(I2C1_ER)
 HANDLER(I2C3_EV)
 HANDLER(I2C3_ER)
-#if defined(STMINI_DEVICE_STM32G473CC)
+#if defined(EMBAC_DEVICE_STM32G473CC)
 HANDLER(I2C2_EV)
 HANDLER(I2C2_ER)
 #endif
@@ -37,7 +37,7 @@ HANDLER(DMA2_Channel4)
 HANDLER(DMA2_Channel5)
 HANDLER(DMA2_Channel6)
 HANDLER(DMA2_Channel7)
-#if defined(STMINI_DEVICE_STM32G473CC)
+#if defined(EMBAC_DEVICE_STM32G473CC)
 HANDLER(DMA1_Channel8)
 HANDLER(DMA2_Channel8)
 #endif

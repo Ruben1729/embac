@@ -14,7 +14,7 @@ void* memcpy(void* destination, const void* source, size_t length) {
 		out[i] = in[i];
 	return destination;
 }
-void stmini_linkcheck_entry(void) {
+void embac_linkcheck_entry(void) {
 	for (;;) {
 	}
 }
