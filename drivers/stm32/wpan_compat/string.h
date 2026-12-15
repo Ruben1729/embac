@@ -1,6 +1,6 @@
 /* Freestanding declarations for ST's command serializers; no libc required. */
-#ifndef STMINI_FREESTANDING_STRING_H
-#define STMINI_FREESTANDING_STRING_H
+#ifndef EMBAC_FREESTANDING_STRING_H
+#define EMBAC_FREESTANDING_STRING_H
 #include <stddef.h>
 void* memcpy(void* destination, const void* source, size_t length);
 void* memset(void* destination, int value, size_t length);

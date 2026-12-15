@@ -31,9 +31,9 @@ typedef struct {
 	    trace_size;
 } memory_table_t;
 /* Shared objects must be at 0x20030000 + IPCCDBA*4, before CPU2 is booted. */
-__attribute__((section(".stmini_wpan_ref"), aligned(4),
+__attribute__((section(".embac_wpan_ref"), aligned(4),
                used)) static volatile reference_t reference;
-__attribute__((section(".stmini_wpan"), aligned(4), used)) static struct {
+__attribute__((section(".embac_wpan"), aligned(4), used)) static struct {
 	volatile uint32_t
 	    device[16]; /* FUS info is larger; CPU2 publishes it asynchronously. */
 	ble_table_t ble;
@@ -46,13 +46,13 @@ __attribute__((section(".stmini_wpan"), aligned(4), used)) static struct {
 } shared;
 
 static node_t local_free;
-static stmini_wb_event_t events[8];
+static embac_wb_event_t events[8];
 static unsigned event_read, event_write, event_count;
 static bool initialized, command_busy, response_ready;
 static uint16_t expected_opcode;
 static uint8_t command_response[255];
 static size_t command_response_length;
-stmini_wb_transport_info_t stmini_wb_info;
+embac_wb_transport_info_t embac_wb_info;
 
 static void queue_init(node_t* head) {
 	head->next = head;
@@ -89,18 +89,18 @@ static void consume(node_t* queue, bool system) {
 		packet_t* packet = (packet_t*)queue_pop(queue);
 		const uint8_t* data = packet->bytes;
 		size_t length = (size_t)data[2] + 3u;
-		++stmini_wb_info.received;
+		++embac_wb_info.received;
 		if (system && data[1] == 0xffu && data[2] >= 3u &&
 		    le16(data + 3u) == 0x9200u) {
-			stmini_wb_info.ready = data[5] == 0u ? 1u : 2u;
+			embac_wb_info.ready = data[5] == 0u ? 1u : 2u;
 		} else if (!system && command_busy && data[1] == 0x0eu &&
 		           data[2] >= 3u && le16(data + 4u) == expected_opcode) {
-			stmini_status_t status = stmini_wb_decode_response(
+			embac_status_t status = embac_wb_decode_response(
 			    data, length, expected_opcode, command_response,
 			    sizeof(command_response), &command_response_length);
-			response_ready = status == STMINI_OK;
-			if (status != STMINI_OK)
-				stmini_wb_info.error = status;
+			response_ready = status == EMBAC_OK;
+			if (status != EMBAC_OK)
+				embac_wb_info.error = status;
 		} else if (!system && command_busy && data[1] == 0x0fu &&
 		           data[2] == 4u && le16(data + 5u) == expected_opcode) {
 			command_response[0] = data[3];
@@ -108,8 +108,8 @@ static void consume(node_t* queue, bool system) {
 			response_ready = true;
 		} else if (!system) {
 			if (event_count == 8u) {
-				++stmini_wb_info.dropped;
-				stmini_wb_info.error = STMINI_ERROR_OVERFLOW;
+				++embac_wb_info.dropped;
+				embac_wb_info.error = EMBAC_ERROR_OVERFLOW;
 			} else {
 				events[event_write].size = (uint16_t)length;
 				memcpy(events[event_write].data, data, length);
@@ -118,13 +118,13 @@ static void consume(node_t* queue, bool system) {
 			}
 		} else if (data[1] == 0xffu && data[2] >= 3u &&
 		           le16(data + 3u) == 0x9201u) {
-			stmini_wb_info.error = STMINI_ERROR_IO;
+			embac_wb_info.error = EMBAC_ERROR_IO;
 		}
 		queue_append(&local_free, &packet->node);
-		++stmini_wb_info.released;
+		++embac_wb_info.released;
 	}
 }
-void stmini_wb_transport_poll(void) {
+void embac_wb_transport_poll(void) {
 	if (!initialized)
 		return;
 	if (IPCC->C2TOC1SR & 2u) {
@@ -149,16 +149,16 @@ void stmini_wb_transport_poll(void) {
 	free_buffers();
 	/* FUS and wireless images publish different device information layouts. */
 	if (shared.device[0] == 0xa94656b9u) {
-		stmini_wb_info.fus_version = shared.device[3];
-		stmini_wb_info.wireless_version = shared.device[5];
-		stmini_wb_info.wireless_info = shared.device[7];
+		embac_wb_info.fus_version = shared.device[3];
+		embac_wb_info.wireless_version = shared.device[5];
+		embac_wb_info.wireless_info = shared.device[7];
 	} else {
-		stmini_wb_info.fus_version = shared.device[1];
-		stmini_wb_info.wireless_version = shared.device[4];
-		stmini_wb_info.wireless_info = shared.device[6];
+		embac_wb_info.fus_version = shared.device[1];
+		embac_wb_info.wireless_version = shared.device[4];
+		embac_wb_info.wireless_info = shared.device[6];
 	}
 }
-bool stmini_wb_transport_event(stmini_wb_event_t* event) {
+bool embac_wb_transport_event(embac_wb_event_t* event) {
 	if (!event || !event_count)
 		return false;
 	*event = events[event_read];
@@ -166,18 +166,18 @@ bool stmini_wb_transport_event(stmini_wb_event_t* event) {
 	--event_count;
 	return true;
 }
-stmini_status_t stmini_wb_transport_init(const stmini_clocks_t* clocks) {
+embac_status_t embac_wb_transport_init(const embac_clocks_t* clocks) {
 	if (initialized || (PWR->CR4 & PWR_CR4_C2BOOT))
-		return STMINI_ERROR_RESOURCE_BUSY;
-	if (!stmini_clocks_valid(clocks) ||
+		return EMBAC_ERROR_RESOURCE_BUSY;
+	if (!embac_clocks_valid(clocks) ||
 	    clocks->_config.hse_crystal_hz != 32000000u ||
 	    clocks->_config.lse_crystal_hz != 32768u)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	if ((FLASH->IPCCBR & FLASH_IPCCBR_IPCCDBA) ||
 	    (uintptr_t)&reference != 0x20030000u)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
-	stmini_status_t status = stmini_clock_acquire(clocks);
-	if (status != STMINI_OK)
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
+	embac_status_t status = embac_clock_acquire(clocks);
+	if (status != EMBAC_OK)
 		return status;
 	memset(&shared, 0, sizeof(shared));
 	queue_init(&shared.ble_queue);
@@ -213,7 +213,7 @@ stmini_status_t stmini_wb_transport_init(const stmini_clocks_t* clocks) {
 	/* Keep the CPU2 system clock sourced from HCLK and radio wakeup from LSE.
 	 */
 	RCC->EXTCFGR = (RCC->EXTCFGR & ~RCC_EXTCFGR_C2HPRE) |
-	               (stmini_clocks_system_hz(clocks) > 32000000u
+	               (embac_clocks_system_hz(clocks) > 32000000u
 	                    ? (8u << RCC_EXTCFGR_C2HPRE_Pos)
 	                    : 0u);
 	RCC->CSR = (RCC->CSR & ~RCC_CSR_RFWKPSEL) | RCC_CSR_RFWKPSEL_0;
@@ -222,28 +222,28 @@ stmini_status_t stmini_wb_transport_init(const stmini_clocks_t* clocks) {
 	__SEV();
 	__WFE();
 	PWR->CR4 |= PWR_CR4_C2BOOT;
-	return STMINI_OK;
+	return EMBAC_OK;
 }
-static stmini_status_t command(bool system, uint16_t opcode,
+static embac_status_t command(bool system, uint16_t opcode,
                                const void* parameters, uint8_t length,
                                uint8_t* response, size_t capacity,
                                size_t* received, uint32_t timeout_ms) {
 	if (!initialized)
-		return STMINI_ERROR_NOT_INITIALIZED;
-	if (stmini_wb_info.error != STMINI_OK)
-		return stmini_wb_info.error;
+		return EMBAC_ERROR_NOT_INITIALIZED;
+	if (embac_wb_info.error != EMBAC_OK)
+		return embac_wb_info.error;
 	if (command_busy)
-		return STMINI_ERROR_RESOURCE_BUSY;
+		return EMBAC_ERROR_RESOURCE_BUSY;
 	if ((length && !parameters) || (capacity && !response) || !received)
-		return STMINI_ERROR_INVALID_CONFIGURATION;
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	*received = 0u;
-	stmini_status_t status = stmini_timeout_valid(timeout_ms);
-	if (status != STMINI_OK)
+	embac_status_t status = embac_timeout_valid(timeout_ms);
+	if (status != EMBAC_OK)
 		return status;
-	uint32_t flag = system ? 2u : 1u, start = stmini_time_now_ms();
+	uint32_t flag = system ? 2u : 1u, start = embac_time_now_ms();
 	/* A timed-out mailbox is never overwritten while CPU2 still owns it. */
 	if (IPCC->C1TOC2SR & flag)
-		return STMINI_ERROR_RESOURCE_BUSY;
+		return EMBAC_ERROR_RESOURCE_BUSY;
 	command_busy = true;
 	response_ready = false;
 	expected_opcode = opcode;
@@ -257,22 +257,22 @@ static stmini_status_t command(bool system, uint16_t opcode,
 	__DMB();
 	IPCC->C1SCR = flag << 16u;
 	for (;;) {
-		stmini_wb_transport_poll();
+		embac_wb_transport_poll();
 		if (system && !(IPCC->C1TOC2SR & flag)) {
 			__DMB();
 			/* System command-complete replaces the buffer from byte zero,
 			 * omitting the linked-list header used by every other packet. */
 			const uint8_t* serial = (const uint8_t*)packet;
-			status = stmini_wb_decode_response(
+			status = embac_wb_decode_response(
 			    serial, (size_t)serial[2] + 3u, opcode, command_response,
 			    sizeof(command_response), &command_response_length);
-			if (status != STMINI_OK)
+			if (status != EMBAC_OK)
 				break;
 			response_ready = true;
 		}
 		if (response_ready) {
 			if (command_response_length > capacity)
-				status = STMINI_ERROR_OVERFLOW;
+				status = EMBAC_ERROR_OVERFLOW;
 			else {
 				if (command_response_length)
 					memcpy(response, command_response, command_response_length);
@@ -280,17 +280,17 @@ static stmini_status_t command(bool system, uint16_t opcode,
 			}
 			break;
 		}
-		if (stmini_expired(start, timeout_ms)) {
-			status = STMINI_ERROR_TIMEOUT;
+		if (embac_expired(start, timeout_ms)) {
+			status = EMBAC_ERROR_TIMEOUT;
 			break;
 		}
 	}
 	command_busy = false;
-	if (status == STMINI_ERROR_TIMEOUT || status == STMINI_ERROR_PROTOCOL)
-		stmini_wb_info.error = status;
+	if (status == EMBAC_ERROR_TIMEOUT || status == EMBAC_ERROR_PROTOCOL)
+		embac_wb_info.error = status;
 	return status;
 }
-stmini_status_t stmini_wb_system_command(uint16_t opcode,
+embac_status_t embac_wb_system_command(uint16_t opcode,
                                          const void* parameters, uint8_t length,
                                          uint8_t* response, size_t capacity,
                                          size_t* received,
@@ -298,7 +298,7 @@ stmini_status_t stmini_wb_system_command(uint16_t opcode,
 	return command(true, opcode, parameters, length, response, capacity,
 	               received, timeout_ms);
 }
-stmini_status_t stmini_wb_ble_command(uint16_t opcode, const void* parameters,
+embac_status_t embac_wb_ble_command(uint16_t opcode, const void* parameters,
                                       uint8_t length, uint8_t* response,
                                       size_t capacity, size_t* received,
                                       uint32_t timeout_ms) {
