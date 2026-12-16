@@ -146,7 +146,7 @@ bool embac_device_dma_memory(const void* memory, size_t length) {
 	uintptr_t address = (uintptr_t)memory;
 	if (length == 0u || address > UINTPTR_MAX - length)
 		return false;
-	/* nRF54LM20A 512 KiB Data RAM at 0x20000000..0x20080000. */
-	return address >= 0x20000000u && address + length <= 0x20080000u;
+	/* nRF54LM20A Data RAM: 0x20000000..0x2007FD40 (523,584 bytes). */
+	return address >= 0x20000000u && address + length <= 0x2007FD40u;
 #endif
 }

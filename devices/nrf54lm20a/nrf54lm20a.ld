@@ -3,7 +3,7 @@
  * out of flash (INFO section retained in the ELF for host decoding). */
 MEMORY {
   RRAM (rx)  : ORIGIN = 0x00000000, LENGTH = 2016K
-  RAM  (rwx) : ORIGIN = 0x20000000, LENGTH = 512K
+  RAM  (rwx) : ORIGIN = 0x20000000, LENGTH = 0x7FD00
 }
 
 ENTRY(Reset_Handler)
