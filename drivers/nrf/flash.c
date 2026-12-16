@@ -25,6 +25,19 @@ static void rram_wait_ready_next(const NRF_RRAMC_Type* regs) {
 	}
 }
 
+static void rram_commit_and_wait(NRF_RRAMC_Type* regs) {
+	rram_wait_ready(regs);
+#ifndef EMBAC_HOST_TEST
+	__DSB();
+	if ((regs->BUFSTATUS.WRITEBUFEMPTY &
+	     RRAMC_BUFSTATUS_WRITEBUFEMPTY_EMPTY_Msk) == 0u) {
+		regs->TASKS_COMMITWRITEBUF = 1u;
+		__DSB();
+		rram_wait_ready(regs);
+	}
+#endif
+}
+
 embac_status_t embac_flash_build(const embac_flash_config_t* config,
                                  embac_flash_t* driver) {
 	if (!config || !driver || config->instance != EMBAC_RRAM)
@@ -100,7 +113,7 @@ embac_status_t embac_flash_write(embac_flash_t* driver, size_t offset,
 		rram_wait_ready_next(regs);
 		dst[i >> 2u] = word;
 	}
-	rram_wait_ready(regs);
+	rram_commit_and_wait(regs);
 	regs->CONFIG = 0u;
 	return EMBAC_OK;
 }
@@ -123,7 +136,7 @@ embac_status_t embac_flash_erase(embac_flash_t* driver, size_t offset,
 		rram_wait_ready_next(regs);
 		dst[i >> 2u] = 0xffffffffu;
 	}
-	rram_wait_ready(regs);
+	rram_commit_and_wait(regs);
 	regs->CONFIG = 0u;
 	return EMBAC_OK;
 }

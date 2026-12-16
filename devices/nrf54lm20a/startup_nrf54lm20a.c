@@ -1,6 +1,9 @@
 /* C11 startup and full 306-entry Cortex-M33 vector table for nRF54LM20A. */
+#include <nrf.h>
+#include <nrf54l_erratas.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <system_nrf54l_approtect.h>
 
 void* memset(void* dst, int value, size_t length) {
 	volatile unsigned char* p = dst;
@@ -41,6 +44,29 @@ void SERIAL30_IRQHandler(void) WEAK_DEFAULT;
 void SysTick_Handler(void) { embac_systick_ms = embac_systick_ms + 1u; }
 
 void Reset_Handler(void) {
+	/* Start KMU boot preparation, apply Errata 37, and open SWD AP-Protect */
+	(void)NRF_KMU->STATUS;
+	if (nrf54l_errata_37())
+		*(volatile uint32_t*)((uintptr_t)NRF_TAD + 0x40Cu) = 1u;
+	nrf54l_handle_approtect();
+
+	/* Apply factory FICR analog, oscillator, and 2.4 GHz radio calibration trims */
+	for (uint32_t i = 0u; i < FICR_TRIMCNF_MaxCount &&
+	                      NRF_FICR_NS->TRIMCNF[i].ADDR != 0xFFFFFFFFUL &&
+	                      NRF_FICR_NS->TRIMCNF[i].ADDR != 0x00000000UL;
+	     ++i) {
+		*(volatile uint32_t*)(uintptr_t)NRF_FICR_NS->TRIMCNF[i].ADDR =
+		    NRF_FICR_NS->TRIMCNF[i].DATA;
+	}
+	if ((NRF_RESET->RESETREAS & RESET_RESETREAS_RESETPIN_Msk) != 0u)
+		NRF_RESET->RESETREAS = ~RESET_RESETREAS_RESETPIN_Msk;
+
+	/* Disable voltage glitch detector and ensure KMU finished boot prep */
+	NRF_GLITCHDET->CONFIG =
+	    (GLITCHDET_CONFIG_ENABLE_Disable << GLITCHDET_CONFIG_ENABLE_Pos);
+	while (NRF_KMU->STATUS == KMU_STATUS_STATUS_Busy) {
+	}
+
 	/* Copy .data from RRAM to RAM */
 	uint32_t* src = &_sidata;
 	uint32_t* dst = &_sdata;

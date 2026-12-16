@@ -11,6 +11,18 @@ embac_status_t embac_wdt_build(const embac_wdt_config_t* config,
 		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
 	NRF_WDT_Type* regs = config->instance->regs;
+#ifndef EMBAC_HOST_TEST
+	if ((NRF_CLOCK->LFCLK.STAT & CLOCK_LFCLK_STAT_STATE_Msk) == 0u &&
+	    (NRF_CLOCK->LFCLK.RUN & CLOCK_LFCLK_RUN_STATUS_Msk) == 0u) {
+		NRF_CLOCK->LFCLK.SRC =
+		    (CLOCK_LFCLK_SRC_SRC_LFRC << CLOCK_LFCLK_SRC_SRC_Pos);
+		NRF_CLOCK->EVENTS_LFCLKSTARTED = 0u;
+		NRF_CLOCK->TASKS_LFCLKSTART = 1u;
+	}
+#endif
+	/* Keep WDT running across CPU sleep and debugger halt */
+	regs->CONFIG = (WDT_CONFIG_SLEEP_Run << WDT_CONFIG_SLEEP_Pos) |
+	               (WDT_CONFIG_HALT_Run << WDT_CONFIG_HALT_Pos);
 	/* 32.768 kHz LFCLK ticks */
 	regs->CRV = (uint32_t)(((uint64_t)config->timeout_ms * 32768u) / 1000u);
 	regs->RREN = WDT_RREN_RR0_Msk;

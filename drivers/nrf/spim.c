@@ -74,14 +74,18 @@ embac_status_t embac_spi_controller_build(
 	                      ? embac_nrf_pin_psel(config->miso_pin)
 	                      : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.CSN = EMBAC_NRF_PSEL_DISCONNECTED;
+	uint32_t drive0 = config->frequency_hz >= 16000000u
+	                      ? GPIO_PIN_CNF_DRIVE0_E0
+	                      : GPIO_PIN_CNF_DRIVE0_H0;
+	uint32_t drive1 = config->frequency_hz >= 16000000u
+	                      ? GPIO_PIN_CNF_DRIVE1_E1
+	                      : GPIO_PIN_CNF_DRIVE1_H1;
 	uint32_t sck_cnf = embac_nrf_pin_cnf(
 	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Connect,
-	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_H0,
-	    GPIO_PIN_CNF_DRIVE1_H1);
+	    GPIO_PIN_CNF_PULL_Disabled, drive0, drive1);
 	uint32_t out_cnf = embac_nrf_pin_cnf(
 	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Disconnect,
-	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_H0,
-	    GPIO_PIN_CNF_DRIVE1_H1);
+	    GPIO_PIN_CNF_PULL_Disabled, drive0, drive1);
 	uint32_t in_cnf = embac_nrf_pin_cnf(
 	    GPIO_PIN_CNF_DIR_Input, GPIO_PIN_CNF_INPUT_Connect,
 	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_S0,
@@ -91,6 +95,10 @@ embac_status_t embac_spi_controller_build(
 		embac_nrf_pin_config(config->mosi_pin, out_cnf);
 	if (config->miso_pin != EMBAC_PIN_NONE)
 		embac_nrf_pin_config(config->miso_pin, in_cnf);
+#ifndef EMBAC_HOST_TEST
+	if (regs == NRF_SPIM00 && config->frequency_hz >= 16000000u)
+		NRF_GPIOHSPADCTRL->BIAS = GPIOHSPADCTRL_BIAS_HSBIAS_Max;
+#endif
 
 	uint32_t scfg = 0u;
 	if (config->bit_order == EMBAC_SPI_LSB_FIRST)
@@ -99,7 +107,9 @@ embac_status_t embac_spi_controller_build(
 		scfg |= (SPIM_CONFIG_CPHA_Trailing << SPIM_CONFIG_CPHA_Pos);
 	if (config->mode == EMBAC_SPI_MODE_2 || config->mode == EMBAC_SPI_MODE_3)
 		scfg |= (SPIM_CONFIG_CPOL_ActiveLow << SPIM_CONFIG_CPOL_Pos);
-	uint32_t core_hz = config->instance->core_hz;
+	uint32_t core_hz = config->instance->core_hz == 128000000u
+	                       ? embac_clocks_system_hz(config->clocks)
+	                       : config->instance->core_hz;
 	uint32_t divisor =
 	    (core_hz + config->frequency_hz - 1u) / config->frequency_hz;
 	if (divisor < config->instance->min_divisor)
@@ -111,6 +121,10 @@ embac_status_t embac_spi_controller_build(
 	regs->PRESCALER = (divisor << SPIM_PRESCALER_DIVISOR_Pos) &
 	                  SPIM_PRESCALER_DIVISOR_Msk;
 	regs->CONFIG = scfg;
+#ifndef EMBAC_HOST_TEST
+	if (regs == NRF_SPIM00)
+		*(volatile uint32_t*)((uintptr_t)regs + 0xC04u) = 0x2u;
+#endif
 	regs->ENABLE = SPIM_ENABLE_ENABLE_Enabled;
 
 	*driver = (embac_spi_controller_t){._self = driver,
@@ -159,9 +173,15 @@ embac_status_t embac_spi_controller_transfer(embac_spi_controller_t* driver,
 	regs->DMA.TX.MAXCNT = tx ? (uint32_t)length : 0u;
 	regs->DMA.RX.PTR = rx ? (uint32_t)(uintptr_t)rx : 0u;
 	regs->DMA.RX.MAXCNT = rx ? (uint32_t)length : 0u;
+#ifndef EMBAC_HOST_TEST
+	*(volatile uint32_t*)((uintptr_t)regs + 0xC80u) = 0x82u;
+#endif
 	regs->TASKS_START = 1u;
 	status = embac_nrf_wait_nonzero(&regs->EVENTS_END, embac_time_now_ms(),
 	                                timeout_ms);
+#ifndef EMBAC_HOST_TEST
+	*(volatile uint32_t*)((uintptr_t)regs + 0xC80u) = 0u;
+#endif
 	if (status != EMBAC_OK)
 		regs->TASKS_STOP = 1u;
 	driver->_busy = false;
@@ -178,6 +198,10 @@ embac_status_t embac_spi_controller_deinit(embac_spi_controller_t* driver) {
 	}
 	NRF_SPIM_Type* regs = driver->_instance->regs;
 	regs->ENABLE = SPIM_ENABLE_ENABLE_Disabled;
+#ifndef EMBAC_HOST_TEST
+	if (regs == NRF_SPIM00)
+		*(volatile uint32_t*)((uintptr_t)regs + 0xC04u) = 0u;
+#endif
 	regs->PSEL.SCK = EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.MOSI = EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.MISO = EMBAC_NRF_PSEL_DISCONNECTED;
