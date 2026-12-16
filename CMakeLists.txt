@@ -192,6 +192,16 @@ if(EMBAC_BUILD_EXAMPLES)
     endif()
     set_target_properties(embac_hil_nrf54lm20 PROPERTIES SUFFIX ".elf")
     target_link_libraries(embac_hil_nrf54lm20 PRIVATE embac embac_runtime embac_services embac_cmsis gcc)
+    if(TARGET embac_bluetooth)
+      target_link_libraries(embac_hil_nrf54lm20 PRIVATE embac_bluetooth)
+      target_include_directories(embac_hil_nrf54lm20 PRIVATE drivers/nrf)
+    else()
+      target_sources(embac_hil_nrf54lm20 PRIVATE
+        hal/src/bluetooth.c
+        drivers/nrf/nrf_bluetooth.c
+        drivers/nrf/nrf_bt_transport_stub.c)
+      target_include_directories(embac_hil_nrf54lm20 PRIVATE drivers/nrf)
+    endif()
     target_compile_options(embac_hil_nrf54lm20 PRIVATE -Wall -Wextra -Werror -Wpedantic)
     target_link_options(embac_hil_nrf54lm20 PRIVATE -nostdlib -nostartfiles
       "-T${CMAKE_CURRENT_SOURCE_DIR}/devices/nrf54lm20a/nrf54lm20a.ld" -Wl,--gc-sections)

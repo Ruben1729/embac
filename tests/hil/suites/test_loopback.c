@@ -1,11 +1,11 @@
-/* Deep wired 6-jumper PCA10184 HIL stress suite (Tests 12..18):
- *   Test 12: UARTE21 blocking timeout, 1 Mbps EasyDMA+EvenParity+2Stop, mid-flight abort+recovery
- *   Test 13: TWIM21 <-> TWIS22 400 kHz EasyDMA bursts, target RX overflow IRQ+canary, real NACK
- *   Test 14: SPIM21 Modes 0..3, 8 MHz 128B EasyDMA+canaries, LSB_FIRST, TX-only & RX-only DMA
- *   Test 15: GPIO -> GPIOTE20 exact Rising-only, Falling-only, Both-edges IRQs + wait timeout
- *   Test 16: PWM20 EasyDMA 1 kHz vs 4 kHz frequency scaling + 0% duty quiescence via GPIOTE20
- *   Test 17: GPIO -> SAADC AIN4 EasyDMA across all 4 hardware resolutions (8/10/12/14-bit scaling)
- *   Test 18: Concurrent 5-engine EasyDMA + 4-IRQ nested NVIC preemption storm + embac_loop/timer
+/* Deep wired 6-jumper PCA10184 HIL stress suite (Tests 16..22):
+ *   Test 16: UARTE21 blocking timeout, 1 Mbps EasyDMA+EvenParity+2Stop, mid-flight abort+recovery
+ *   Test 17: TWIM21 <-> TWIS22 400 kHz EasyDMA bursts, target RX overflow IRQ+canary, real NACK
+ *   Test 18: SPIM21 Modes 0..3, 8 MHz 128B EasyDMA+canaries, LSB_FIRST, TX-only & RX-only DMA
+ *   Test 19: GPIO -> GPIOTE20 exact Rising-only, Falling-only, Both-edges IRQs + wait timeout
+ *   Test 20: PWM20 EasyDMA 1 kHz vs 4 kHz frequency scaling + 0% duty quiescence via GPIOTE20
+ *   Test 21: GPIO -> SAADC AIN4 EasyDMA across all 4 hardware resolutions (8/10/12/14-bit scaling)
+ *   Test 22: Concurrent 5-engine EasyDMA + 4-IRQ nested NVIC preemption storm + embac_loop/timer
  */
 #include <embac/device.h>
 #include <embac/hal/adc.h>
@@ -176,7 +176,7 @@ static void test_lb_uart(const embac_clocks_t* clocks) {
 			ok = false;
 	}
 
-	embac_hil_record(12u, ok, ok ? 0u : fail);
+	embac_hil_record(16u, ok, ok ? 0u : fail);
 }
 
 static void test_lb_i2c(const embac_clocks_t* clocks) {
@@ -282,7 +282,7 @@ static void test_lb_i2c(const embac_clocks_t* clocks) {
 		ok = false;
 	if (ctrl_ok && embac_i2c_controller_deinit(&ctrl) != EMBAC_OK)
 		ok = false;
-	embac_hil_record(13u, ok, ok ? 0u : fail);
+	embac_hil_record(17u, ok, ok ? 0u : fail);
 }
 
 static void test_lb_spi(const embac_clocks_t* clocks) {
@@ -352,7 +352,7 @@ static void test_lb_spi(const embac_clocks_t* clocks) {
 			ok = false;
 	}
 
-	embac_hil_record(14u, ok, ok ? 0u : fail);
+	embac_hil_record(18u, ok, ok ? 0u : fail);
 }
 
 static bool check_exti_polarity(embac_gpio_output_t* drv,
@@ -401,7 +401,7 @@ static void test_lb_gpio_exti(void) {
 	          check_exti_polarity(&drv, EMBAC_EXTI_BOTH_EDGES, 5u, 10u);
 	if (drv_ok && embac_gpio_output_deinit(&drv) != EMBAC_OK)
 		ok = false;
-	embac_hil_record(15u, ok, ok ? 0u : 15u);
+	embac_hil_record(19u, ok, ok ? 0u : 19u);
 }
 
 static uint32_t count_pwm_edges(const embac_clocks_t* clocks, uint32_t freq_hz,
@@ -453,7 +453,7 @@ static void test_lb_pwm_freq(const embac_clocks_t* clocks) {
 	uint32_t e4k = count_pwm_edges(clocks, 4000u, 500u, 30000u, &ok);
 	ok = ok && e1k >= 22u && e1k <= 38u && e4k >= 90u && e4k <= 150u &&
 	     e4k > e1k * 3u;
-	embac_hil_record(16u, ok, ok ? 0u : ((e4k << 16u) | e1k));
+	embac_hil_record(20u, ok, ok ? 0u : ((e4k << 16u) | e1k));
 }
 
 static bool sample_adc_res(const embac_clocks_t* clocks, uint8_t bits,
@@ -493,7 +493,7 @@ static void test_lb_adc_ext(const embac_clocks_t* clocks) {
 	}
 	if (drv_ok && embac_gpio_output_deinit(&drv) != EMBAC_OK)
 		ok = false;
-	embac_hil_record(17u, ok, ok ? 0u : (((uint32_t)r14 << 16u) | r8));
+	embac_hil_record(21u, ok, ok ? 0u : (((uint32_t)r14 << 16u) | r8));
 }
 
 static volatile uint32_t storm_timer_ticks;
@@ -677,7 +677,7 @@ static void test_lb_concurrent_dma_irq_storm(const embac_clocks_t* clocks) {
 	if (exti_ok && embac_exti_input_deinit(&exti) != EMBAC_OK)
 		ok = false;
 
-	embac_hil_record(18u, ok, ok ? 0u : fail);
+	embac_hil_record(22u, ok, ok ? 0u : fail);
 }
 
 void embac_hil_run_loopback_suite(void) {
@@ -696,5 +696,4 @@ void embac_hil_run_loopback_suite(void) {
 	test_lb_adc_ext(&clocks);
 	test_lb_concurrent_dma_irq_storm(&clocks);
 	(void)embac_clocks_deinit(&clocks);
-	embac_hil_finish();
 }

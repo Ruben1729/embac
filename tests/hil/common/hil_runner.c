@@ -2,9 +2,12 @@
 
 volatile embac_hil_report_t g_embac_hil_report;
 static embac_log_t* hil_log;
+static uint8_t hil_log_snapshot[512];
+static size_t hil_log_snapshot_len;
 
 void embac_hil_begin(embac_log_t* log) {
 	hil_log = log;
+	hil_log_snapshot_len = 0u;
 	g_embac_hil_report.magic = EMBAC_HIL_MAGIC;
 	g_embac_hil_report.status = EMBAC_HIL_RUNNING;
 	g_embac_hil_report.total = 0u;
@@ -43,7 +46,16 @@ void embac_hil_record(uint32_t test_id, bool ok, uint32_t fail_code) {
 void embac_hil_finish(void) {
 	g_embac_hil_report.status =
 	    g_embac_hil_report.failed == 0u ? EMBAC_HIL_PASSED : EMBAC_HIL_FAILED;
-	if (hil_log)
+	if (hil_log) {
 		EMBAC_LOG2(hil_log, EMBAC_LOG_INFO, "HIL done passed=%u failed=%u",
 		           g_embac_hil_report.passed, g_embac_hil_report.failed);
+		hil_log_snapshot_len = embac_log_read(hil_log, hil_log_snapshot,
+		                                      sizeof(hil_log_snapshot));
+	}
+}
+
+const uint8_t* embac_hil_log_bytes(size_t* out_length) {
+	if (out_length)
+		*out_length = hil_log_snapshot_len;
+	return hil_log_snapshot;
 }
