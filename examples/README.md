@@ -1,6 +1,6 @@
 # embac API examples
 
-These **C11 examples** compile against embac's HAL and selected device backend. CMake builds them as the `embac_examples` object library. They are reusable helper functions; standalone firmware still supplies startup code, vectors, a time source, and application logic.
+These **C11 examples** compile against embac's HAL and selected device backend. Standalone feature examples (such as `runtime/`, `services/`, and `bluetooth/`) include an explicit `main()` showing complete startup wiring from `embac_time_set_source()` through initialization and the foreground loop; CMake passes `-DEMBAC_EXAMPLES_LIBRARY=1` only when compiling all examples together into the `embac_examples` link-check library.
 
 The hardware documentation guided the peripheral categories. Examples use caller-supplied instances, pins, clocks, and parameters, with no product protocol, connector names, or fixed MCU assignments, so the same example code compiles across STM32 (`stm32wb35ce`, `stm32g473cc`) and Nordic nRF (`nrf54lm20a`).
 

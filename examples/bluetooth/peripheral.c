@@ -122,3 +122,35 @@ embac_status_t example_bt_peripheral_step(example_bt_peripheral_t* ctx,
 	}
 	return EMBAC_OK;
 }
+
+#ifndef EMBAC_EXAMPLES_LIBRARY
+#include <embac/device.h>
+#include <embac/hal/time.h>
+
+static volatile uint32_t app_ticks_ms;
+static uint32_t app_now_ms(void* user) {
+	(void)user;
+	return app_ticks_ms;
+}
+
+int main(void) {
+	static embac_clocks_t clocks;
+	static example_bt_peripheral_t peripheral;
+	static const uint8_t identity[6] = {0x11u, 0x22u, 0x33u,
+	                                    0x44u, 0x55u, 0xc0u};
+
+	(void)embac_time_set_source(app_now_ms, NULL);
+	embac_clocks_config_t ccfg = embac_clocks_config(EMBAC_CLOCKS);
+	if (embac_clocks_build(&ccfg, &clocks) != EMBAC_OK)
+		return 1;
+
+	if (example_bt_peripheral_start(&peripheral, &clocks, "embac-ble", identity,
+	                                1000u) != EMBAC_OK)
+		return 1;
+
+	const uint8_t sample[4] = {1u, 2u, 3u, 4u};
+	for (;;) {
+		(void)example_bt_peripheral_step(&peripheral, sample, sizeof(sample));
+	}
+}
+#endif

@@ -1,5 +1,8 @@
 /* C11 runtime example; cooperative event loop, software timers, and
  * ref-counted power management without an RTOS kernel. */
+#include <embac/device.h>
+#include <embac/hal/clocks.h>
+#include <embac/hal/time.h>
 #include <embac/runtime/loop.h>
 #include <embac/runtime/pm.h>
 #include <embac/runtime/timer.h>
@@ -51,3 +54,35 @@ uint32_t example_runtime_step(example_runtime_app_t* app) {
 	(void)embac_loop_run_once(&app->loop);
 	return next_ms;
 }
+
+#ifndef EMBAC_EXAMPLES_LIBRARY
+static volatile uint32_t app_ticks_ms;
+static uint32_t app_now_ms(void* user) {
+	(void)user;
+	return app_ticks_ms;
+}
+static void app_enter_sleep(embac_pm_state_t state, void* user) {
+	(void)state;
+	(void)user;
+#if defined(__arm__)
+	__asm__ volatile("wfi");
+#endif
+}
+
+int main(void) {
+	static embac_clocks_t clocks;
+	static example_runtime_app_t app;
+
+	(void)embac_time_set_source(app_now_ms, NULL);
+	embac_clocks_config_t ccfg = embac_clocks_config(EMBAC_CLOCKS);
+	if (embac_clocks_build(&ccfg, &clocks) != EMBAC_OK)
+		return 1;
+
+	if (example_runtime_start(&app, app_enter_sleep, NULL, 250u) != EMBAC_OK)
+		return 1;
+
+	for (;;) {
+		(void)example_runtime_step(&app);
+	}
+}
+#endif

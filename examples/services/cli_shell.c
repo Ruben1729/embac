@@ -38,3 +38,20 @@ embac_status_t example_shell_rx(example_shell_t* ctx, const char* bytes,
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	return embac_shell_feed_bytes(&ctx->shell, bytes, length);
 }
+
+#ifndef EMBAC_EXAMPLES_LIBRARY
+static void example_write(const char* data, size_t length, void* user) {
+	(void)data;
+	(void)length;
+	(void)user;
+	/* Write output bytes to UART, RTT, or BLE notify here. */
+}
+
+int main(void) {
+	static example_shell_t cli;
+	if (example_shell_open(&cli, example_write, NULL) != EMBAC_OK)
+		return 1;
+	(void)example_shell_rx(&cli, "help\nping\n", 10u);
+	return 0;
+}
+#endif

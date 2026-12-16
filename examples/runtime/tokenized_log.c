@@ -28,3 +28,21 @@ size_t example_log_report_sample(example_log_t* ctx, int temperature_c,
 	           millivolts);
 	return embac_log_flush(&ctx->log);
 }
+
+#ifndef EMBAC_EXAMPLES_LIBRARY
+static size_t example_sink(const uint8_t* data, size_t length, void* user) {
+	(void)data;
+	(void)user;
+	/* Forward binary bytes to RTT or embac_uart_write_blocking() here. */
+	return length;
+}
+
+int main(void) {
+	static example_log_t logger;
+	if (example_log_open(&logger, example_sink, NULL, EMBAC_LOG_INFO) !=
+	    EMBAC_OK)
+		return 1;
+	(void)example_log_report_sample(&logger, 24, 3300u);
+	return 0;
+}
+#endif
