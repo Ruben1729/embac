@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #define EMBAC_HIL_MAGIC 0x4548494Cu /* 'EHIL' */
-#define EMBAC_HIL_MAX_TESTS 16u
+#define EMBAC_HIL_MAX_TESTS 32u
 
 typedef enum {
 	EMBAC_HIL_RUNNING = 0,

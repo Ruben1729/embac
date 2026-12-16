@@ -19,6 +19,9 @@ extern void embac_hil_run_internal_suite(uintptr_t code_start,
                                          uintptr_t stack_start,
                                          uintptr_t stack_end,
                                          bool enable_panic_reboot_test);
+#ifdef EMBAC_HIL_LOOPBACK
+extern void embac_hil_run_loopback_suite(void);
+#endif
 
 static embac_uart_t vcom_uart;
 static volatile bool vcom_tx_done = true;
@@ -157,6 +160,9 @@ int main(void) {
 
 	embac_hil_run_internal_suite((uintptr_t)&_stext, (uintptr_t)&_etext,
 	                             (uintptr_t)&_ebss, (uintptr_t)&_estack, true);
+#ifdef EMBAC_HIL_LOOPBACK
+	embac_hil_run_loopback_suite();
+#endif
 
 	embac_clocks_t clocks = {0};
 	embac_clocks_config_t ccfg = embac_clocks_config(EMBAC_CLOCKS);
