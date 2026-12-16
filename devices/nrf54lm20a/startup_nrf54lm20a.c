@@ -18,6 +18,7 @@ void* memcpy(void* dst, const void* src, size_t length) {
 
 extern uint32_t _estack, _sidata, _sdata, _edata, _sbss, _ebss;
 extern int main(void);
+extern void embac_panic_fault_handler(void);
 
 volatile uint32_t embac_systick_ms;
 
@@ -57,11 +58,19 @@ typedef union {
 
 __attribute__((section(".isr_vector"), used))
 const embac_vector_t embac_nrf54lm20a_vectors[16] = {
-    {.stack = &_estack},        {.handler = Reset_Handler},
-    {.handler = Default_Handler}, {.handler = Default_Handler},
-    {.handler = Default_Handler}, {.handler = Default_Handler},
-    {.handler = Default_Handler}, {.handler = 0},
-    {.handler = 0},             {.handler = 0},
-    {.handler = 0},             {.handler = Default_Handler},
-    {.handler = Default_Handler}, {.handler = 0},
-    {.handler = Default_Handler}, {.handler = SysTick_Handler}};
+    {.stack = &_estack},
+    {.handler = Reset_Handler},
+    {.handler = Default_Handler},
+    {.handler = embac_panic_fault_handler}, /* HardFault */
+    {.handler = embac_panic_fault_handler}, /* MemManage */
+    {.handler = embac_panic_fault_handler}, /* BusFault */
+    {.handler = embac_panic_fault_handler}, /* UsageFault */
+    {.handler = embac_panic_fault_handler}, /* SecureFault */
+    {.handler = 0},
+    {.handler = 0},
+    {.handler = 0},
+    {.handler = Default_Handler},
+    {.handler = Default_Handler},
+    {.handler = 0},
+    {.handler = Default_Handler},
+    {.handler = SysTick_Handler}};

@@ -15,6 +15,7 @@ SECTIONS {
   } > RRAM
 
   .text : {
+    _stext = .;
     *(.text*)
     *(.rodata*)
     . = ALIGN(4);
@@ -37,6 +38,12 @@ SECTIONS {
     *(COMMON)
     . = ALIGN(4);
     _ebss = .;
+  } > RAM
+
+  .noinit (NOLOAD) : {
+    . = ALIGN(4);
+    *(.noinit*)
+    . = ALIGN(4);
   } > RAM
 
   /* Tokenized log format strings: zero bytes in flash, kept in ELF for decoder. */

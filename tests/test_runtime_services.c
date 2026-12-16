@@ -12,6 +12,7 @@
 #include <embac/hal/wdt.h>
 #include <embac/runtime/log.h>
 #include <embac/runtime/loop.h>
+#include <embac/runtime/panic.h>
 #include <embac/runtime/pm.h>
 #include <embac/runtime/timer.h>
 #include <embac/services/kv.h>
@@ -50,6 +51,19 @@ static void on_sleep(embac_pm_state_t state, void* user) {
 	(void)user;
 	last_sleep_state = state;
 	++sleep_entries;
+}
+
+static unsigned panic_hook_calls, panic_reset_calls;
+static uint32_t last_panic_reason, last_panic_pc;
+static void on_panic_test(const embac_panic_record_t* rec, void* user) {
+	(void)user;
+	++panic_hook_calls;
+	last_panic_reason = rec->reason;
+	last_panic_pc = rec->pc;
+}
+static void on_panic_reset_test(void* user) {
+	(void)user;
+	++panic_reset_calls;
 }
 
 /* --- Log sink --- */
@@ -159,6 +173,69 @@ int main(void) {
 	assert(flushed == 6u + (6u + 5u + 5u));
 	assert(sunk_len == flushed && sunk[0] == EMBAC_LOG_SYNC_BYTE);
 	assert(sunk[6] == EMBAC_LOG_SYNC_BYTE && (sunk[7] & 0x0fu) == 2u);
+
+	/* 2b. Fault & Panic recorder (software, Thumb BL/BLX stack walk, Cortex-M
+	 * exception frame, stacking-error guard, paginated warm-reset read) */
+	uint16_t fake_code[16] = {0};
+	/* Place a 32-bit Thumb BL at index 2..3 (return address at &fake_code[4]|1)
+	 * and a 16-bit Thumb BLX r0 (0x4780) at index 7 (return at &fake_code[8]|1)
+	 */
+	fake_code[2] = 0xf000u;
+	fake_code[3] = 0xd001u;
+	fake_code[7] = 0x4780u;
+	uintptr_t ret_bl = ((uintptr_t)&fake_code[4]) | 1u;
+	uintptr_t ret_blx = ((uintptr_t)&fake_code[8]) | 1u;
+
+	/* Synthetic 32-bit Cortex-M exception frame + caller stack */
+	uint32_t fake_stack[32] = {0};
+	fake_stack[5] = 0x08001235u; /* stacked LR */
+	fake_stack[6] = 0x08004560u; /* stacked PC */
+	fake_stack[7] = 0x61000000u; /* stacked xPSR */
+	embac_panic_config_t pcfg_panic = {
+	    .code_start = (uintptr_t)&fake_code[0],
+	    .code_end = (uintptr_t)&fake_code[16],
+	    .stack_start = (uintptr_t)&fake_stack[0],
+	    .stack_end = (uintptr_t)&fake_stack[32],
+	    .on_panic = on_panic_test,
+	    .reset = on_panic_reset_test};
+	embac_panic_configure(&pcfg_panic);
+
+	/* Basic Cortex-M exception frame (exc_return bit 4 set = 8-word frame) */
+	embac_panic_test_scb = (embac_panic_test_scb_t){
+	    .ipsr = 3u, .cfsr = (1u << 15u) | (1u << 9u), .hfsr = 0x40000000u,
+	    .bfar = 0xdeadbeefu};
+	embac_panic_exception((uintptr_t)&fake_stack[0], 0xfffffff9u);
+	assert(embac_panic_valid());
+	assert(panic_hook_calls == 1u && panic_reset_calls == 1u);
+	assert(last_panic_reason == EMBAC_PANIC_EXCEPTION &&
+	       last_panic_pc == 0x08004560u);
+	assert(embac_panic_record()->frame_valid == 1u &&
+	       embac_panic_record()->bfar == 0xdeadbeefu &&
+	       embac_panic_record()->mmfar == 0u);
+
+	/* Paginated warm-reset readout matches the committed record */
+	uint32_t page0[EMBAC_PANIC_PAGE_WORDS] = {0};
+	assert(embac_panic_read_page(0u, page0));
+	assert(page0[0] == EMBAC_PANIC_MAGIC && page0[1] == EMBAC_PANIC_VERSION &&
+	       page0[2] == EMBAC_PANIC_EXCEPTION);
+	assert(!embac_panic_read_page(EMBAC_PANIC_PAGE_COUNT, page0));
+
+	/* Stacking error prevents reading corrupt frame_sp */
+	embac_panic_test_scb.cfsr = (1u << 12u); /* STKERR */
+	embac_panic_exception((uintptr_t)&fake_stack[0], 0xfffffff9u);
+	assert(embac_panic_record()->frame_valid == 0u);
+
+	/* Software panic with custom user reason */
+	embac_panic_test_scb = (embac_panic_test_scb_t){0};
+	embac_panic_software(EMBAC_PANIC_USER_BASE + 7u, 42u,
+	                     (uintptr_t)&fake_stack[0], (uint32_t)ret_bl);
+	assert(embac_panic_valid() &&
+	       embac_panic_record()->reason == EMBAC_PANIC_USER_BASE + 7u &&
+	       embac_panic_record()->detail == 42u &&
+	       embac_panic_record()->trace_count >= 1u);
+	(void)ret_blx;
+	embac_panic_clear();
+	assert(!embac_panic_valid());
 
 	/* 3. Shell CLI */
 	embac_shell_cmd_t cmds[] = {
