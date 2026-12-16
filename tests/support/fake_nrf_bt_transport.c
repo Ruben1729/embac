@@ -134,3 +134,7 @@ embac_status_t embac_nrf_bt_transport_gatt_notify(
 	}
 	return EMBAC_OK;
 }
+
+uint32_t embac_nrf_bt_transport_tx_count(void) {
+	return embac_fake_nrf_bt.adv_starts * 3u;
+}

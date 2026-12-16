@@ -59,5 +59,6 @@ embac_status_t embac_nrf_bt_transport_gatt_update(
 embac_status_t embac_nrf_bt_transport_gatt_notify(
     uint16_t conn_handle, embac_bt_gatt_characteristic_t* characteristic,
     const void* data, size_t length);
+uint32_t embac_nrf_bt_transport_tx_count(void);
 
 #endif
