@@ -74,6 +74,10 @@ embac_status_t embac_spi_controller_build(
 	                      ? embac_nrf_pin_psel(config->miso_pin)
 	                      : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.CSN = EMBAC_NRF_PSEL_DISCONNECTED;
+	uint32_t sck_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Connect,
+	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_H0,
+	    GPIO_PIN_CNF_DRIVE1_H1);
 	uint32_t out_cnf = embac_nrf_pin_cnf(
 	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Disconnect,
 	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_H0,
@@ -82,7 +86,7 @@ embac_status_t embac_spi_controller_build(
 	    GPIO_PIN_CNF_DIR_Input, GPIO_PIN_CNF_INPUT_Connect,
 	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_S0,
 	    GPIO_PIN_CNF_DRIVE1_S1);
-	embac_nrf_pin_config(config->sck_pin, out_cnf);
+	embac_nrf_pin_config(config->sck_pin, sck_cnf);
 	if (config->mosi_pin != EMBAC_PIN_NONE)
 		embac_nrf_pin_config(config->mosi_pin, out_cnf);
 	if (config->miso_pin != EMBAC_PIN_NONE)
@@ -150,6 +154,7 @@ embac_status_t embac_spi_controller_transfer(embac_spi_controller_t* driver,
 	NRF_SPIM_Type* regs = driver->_instance->regs;
 	driver->_busy = true;
 	regs->EVENTS_END = 0u;
+	(void)regs->EVENTS_END;
 	regs->DMA.TX.PTR = tx ? (uint32_t)(uintptr_t)tx : 0u;
 	regs->DMA.TX.MAXCNT = tx ? (uint32_t)length : 0u;
 	regs->DMA.RX.PTR = rx ? (uint32_t)(uintptr_t)rx : 0u;

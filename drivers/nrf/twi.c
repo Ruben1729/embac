@@ -210,6 +210,8 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 	regs->EVENTS_LASTRX = 0u;
 	regs->ERRORSRC = TWIM_ERRORSRC_OVERRUN_Msk | TWIM_ERRORSRC_ANACK_Msk |
 	                 TWIM_ERRORSRC_DNACK_Msk;
+	regs->SHORTS =
+	    tx ? TWIM_SHORTS_LASTTX_STOP_Msk : TWIM_SHORTS_LASTRX_STOP_Msk;
 	if (tx) {
 		regs->DMA.TX.PTR = (uint32_t)(uintptr_t)tx;
 		regs->DMA.TX.MAXCNT = (uint32_t)length;
@@ -232,9 +234,7 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 			             : EMBAC_ERROR_IO;
 			break;
 		}
-		if (regs->EVENTS_STOPPED || (tx && regs->EVENTS_LASTTX) ||
-		    (!tx && regs->EVENTS_LASTRX)) {
-			regs->TASKS_STOP = 1u;
+		if (regs->EVENTS_STOPPED) {
 			status = EMBAC_OK;
 			break;
 		}
@@ -245,6 +245,7 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 		}
 		embac_nrf_poll();
 	}
+	regs->SHORTS = 0u;
 	if (transferred)
 		*transferred = tx ? regs->DMA.TX.AMOUNT : regs->DMA.RX.AMOUNT;
 	driver->_busy = false;
