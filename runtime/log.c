@@ -1,5 +1,7 @@
 #include <embac/runtime/log.h>
 
+#include "critical.h"
+
 static bool valid(const embac_log_t* log) {
 	return log && log->_self == log && log->_buffer && log->_capacity >= 16u;
 }
@@ -19,8 +21,11 @@ embac_status_t embac_log_init(embac_log_t* log, uint8_t* storage,
 }
 
 void embac_log_set_level(embac_log_t* log, embac_log_level_t level) {
-	if (valid(log) && (unsigned)level <= (unsigned)EMBAC_LOG_DEBUG)
+	if (valid(log) && (unsigned)level <= (unsigned)EMBAC_LOG_DEBUG) {
+		uint32_t key = embac_rt_enter_critical();
 		log->_min_level = level;
+		embac_rt_exit_critical(key);
+	}
 }
 
 uint32_t embac_log_hash_string(const char* text) {
@@ -63,8 +68,6 @@ embac_status_t embac_log_emit(embac_log_t* log, embac_log_level_t level,
 	if ((unsigned)level > (unsigned)EMBAC_LOG_DEBUG || arg_count > 15u ||
 	    (arg_count && !args))
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
-	if (level > log->_min_level)
-		return EMBAC_OK;
 
 	/* Frame: [SYNC:1][LVL:4|ARGC:4][TOKEN:4] + per-arg [TYPE:1][VAL:4 or 8] */
 	size_t frame_size = 6u;
@@ -75,8 +78,15 @@ embac_status_t embac_log_emit(embac_log_t* log, embac_log_level_t level,
 		        ? 9u
 		        : 5u;
 	}
+
+	uint32_t key = embac_rt_enter_critical();
+	if (level > log->_min_level) {
+		embac_rt_exit_critical(key);
+		return EMBAC_OK;
+	}
 	if (frame_size > log->_capacity - used_bytes(log)) {
 		++log->_dropped;
+		embac_rt_exit_critical(key);
 		return EMBAC_ERROR_OVERFLOW;
 	}
 
@@ -91,17 +101,20 @@ embac_status_t embac_log_emit(embac_log_t* log, embac_log_level_t level,
 		else
 			push_le32(log, (uint32_t)args[i].value);
 	}
+	embac_rt_exit_critical(key);
 	return EMBAC_OK;
 }
 
 size_t embac_log_read(embac_log_t* log, uint8_t* out, size_t capacity) {
 	if (!valid(log) || !out || !capacity)
 		return 0u;
+	uint32_t key = embac_rt_enter_critical();
 	size_t avail = used_bytes(log);
 	size_t count = avail < capacity ? avail : capacity;
 	for (size_t i = 0; i < count; ++i)
 		out[i] = log->_buffer[(log->_head + i) % log->_capacity];
 	log->_head += count;
+	embac_rt_exit_critical(key);
 	return count;
 }
 
@@ -110,22 +123,33 @@ size_t embac_log_flush(embac_log_t* log) {
 		return 0u;
 	size_t total = 0u;
 	uint8_t chunk[64];
-	while (used_bytes(log) > 0u) {
+	for (;;) {
+		uint32_t key = embac_rt_enter_critical();
 		size_t avail = used_bytes(log);
 		size_t n = avail < sizeof(chunk) ? avail : sizeof(chunk);
 		for (size_t i = 0; i < n; ++i)
 			chunk[i] = log->_buffer[(log->_head + i) % log->_capacity];
+		embac_rt_exit_critical(key);
+		if (n == 0u)
+			break;
 		size_t written = log->_sink(chunk, n, log->_sink_user);
 		if (written == 0u)
 			break;
 		if (written > n)
 			written = n;
+		key = embac_rt_enter_critical();
 		log->_head += written;
+		embac_rt_exit_critical(key);
 		total += written;
 	}
 	return total;
 }
 
 uint32_t embac_log_dropped(const embac_log_t* log) {
-	return valid(log) ? log->_dropped : 0u;
+	if (!valid(log))
+		return 0u;
+	uint32_t key = embac_rt_enter_critical();
+	uint32_t dropped = log->_dropped;
+	embac_rt_exit_critical(key);
+	return dropped;
 }

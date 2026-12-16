@@ -100,14 +100,25 @@ static int cmd_echo(embac_shell_t* sh, int argc, char** argv, void* user) {
 	return 0;
 }
 
+static unsigned wrap_hits[2], wrap_count;
+static void on_wrap_timer(void* user) {
+	unsigned id = *(unsigned*)user;
+	if (wrap_count < 2u)
+		wrap_hits[wrap_count++] = id;
+}
+
 #ifdef EMBAC_DEVICE_NRF54LM20A
 static void nrf_tier2_poll(void) {
 	if (NRF_SPIM21->TASKS_START)
 		NRF_SPIM21->EVENTS_END = 1u;
+	if (NRF_SAADC->TASKS_START)
+		NRF_SAADC->EVENTS_STARTED = 1u;
 	if (NRF_SAADC->TASKS_SAMPLE) {
-		NRF_SAADC->SAMPLE_VALUE = 12345u;
+		embac_fake_nrf_saadc_sample = 12345;
 		NRF_SAADC->EVENTS_END = 1u;
 	}
+	if (NRF_SAADC->TASKS_STOP)
+		NRF_SAADC->EVENTS_STOPPED = 1u;
 }
 #endif
 
@@ -161,6 +172,25 @@ int main(void) {
 	       timer_oneshot_hits == 1u);
 	assert(embac_timer_cancel(&tq, &t2) == EMBAC_OK);
 	assert(embac_timer_queue_poll(&tq) == UINT32_MAX);
+
+	/* 1b. 32-bit tick wraparound ordering */
+	embac_timer_t tw1 = {0}, tw2 = {0};
+	unsigned id1 = 1u, id2 = 2u;
+	wrap_count = 0u;
+	fake_now = 0xFFFFFFF0u;
+	assert(embac_timer_start_oneshot(&tq, &tw1, 32u, on_wrap_timer, &id1) ==
+	       EMBAC_OK);
+	assert(embac_timer_start_oneshot(&tq, &tw2, 16u, on_wrap_timer, &id2) ==
+	       EMBAC_OK);
+	fake_now = 0xFFFFFFFFu;
+	assert(embac_timer_queue_poll(&tq) == 1u && embac_loop_drain(&loop) == 0u);
+	fake_now = 0x00000000u;
+	assert(embac_timer_queue_poll(&tq) == 16u && embac_loop_drain(&loop) == 1u);
+	assert(wrap_count == 1u && wrap_hits[0] == 2u);
+	fake_now = 0x00000015u;
+	assert(embac_timer_queue_poll(&tq) == UINT32_MAX &&
+	       embac_loop_drain(&loop) == 1u);
+	assert(wrap_count == 2u && wrap_hits[1] == 1u);
 
 	/* 2. Tokenized binary logger */
 	embac_log_t logger = {0};
@@ -273,6 +303,11 @@ int main(void) {
 	embac_spi_controller_with_miso_pin(&scfg, EMBAC_PIN_P1_02);
 	embac_spi_controller_with_mode(&scfg, EMBAC_SPI_MODE_3);
 	assert(embac_spi_controller_build(&scfg, &spi) == EMBAC_OK);
+	embac_adc_config_t acfg_busy = embac_adc_config(EMBAC_SAADC);
+	embac_adc_with_clocks(&acfg_busy, &clocks);
+	embac_adc_with_pin(&acfg_busy, EMBAC_PIN_P1_04);
+	assert(embac_adc_build(&acfg_busy, (embac_adc_t*)(void*)&spi) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
 	uint8_t tx[4] = {1u, 2u, 3u, 4u}, rx[4] = {0};
 	assert(embac_spi_controller_transfer(&spi, tx, rx, 4u, 10u) == EMBAC_OK);
 	assert(embac_spi_controller_deinit(&spi) == EMBAC_OK);
@@ -285,9 +320,12 @@ int main(void) {
 	embac_pwm_with_frequency_hz(&pcfg, 1000u);
 	embac_pwm_with_duty_permille(&pcfg, 500u);
 	assert(embac_pwm_build(&pcfg, &pwm) == EMBAC_OK);
-	assert(NRF_PWM20->DUTY == 500u);
+	assert(embac_adc_build(&acfg_busy, (embac_adc_t*)(void*)&pwm) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
+	assert(pwm._seq_duty == (0x8000u | 500u));
+	assert(NRF_PWM20->DMA.SEQ[0].MAXCNT == sizeof(uint16_t));
 	assert(embac_pwm_set_duty_permille(&pwm, 250u) == EMBAC_OK);
-	assert(NRF_PWM20->DUTY == 250u);
+	assert(pwm._seq_duty == (0x8000u | 250u));
 	assert(embac_pwm_deinit(&pwm) == EMBAC_OK);
 
 	/* SAADC 14-bit */
@@ -297,6 +335,9 @@ int main(void) {
 	embac_adc_with_pin(&acfg, EMBAC_PIN_P1_04);
 	embac_adc_with_resolution_bits(&acfg, 14u);
 	assert(embac_adc_build(&acfg, &adc) == EMBAC_OK);
+	embac_flash_config_t fcfg = embac_flash_config(EMBAC_RRAM);
+	assert(embac_flash_build(&fcfg, (embac_flash_t*)(void*)&adc) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
 	uint16_t raw = 0u;
 	assert(embac_adc_read_raw(&adc, &raw, 10u) == EMBAC_OK && raw == 12345u);
 	assert(embac_adc_deinit(&adc) == EMBAC_OK);
@@ -307,12 +348,15 @@ int main(void) {
 	embac_wdt_with_timeout_ms(&wcfg, 5000u);
 	assert(embac_wdt_build(&wcfg, &wdt) == EMBAC_OK);
 	assert(embac_wdt_feed(&wdt) == EMBAC_OK &&
-	       NRF_WDT30->RR0 == NRF_WDT_RR_RELOAD);
+	       NRF_WDT30->RR[0] == WDT_RR_RR_Reload);
 
 	/* RRAM Flash + Wear-leveled KV store + Compaction */
 	embac_flash_t flash = {0};
-	embac_flash_config_t fcfg = embac_flash_config(EMBAC_RRAM);
+	assert(embac_flash_build(&fcfg, (embac_flash_t*)(void*)&wdt) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
 	assert(embac_flash_build(&fcfg, &flash) == EMBAC_OK);
+	assert(embac_adc_build(&acfg_busy, (embac_adc_t*)(void*)&flash) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
 	embac_kv_t kv = {0};
 	assert(embac_kv_init(&kv, &flash, 0u, 8192u) == EMBAC_OK);
 
@@ -335,6 +379,38 @@ int main(void) {
 	assert(embac_kv_delete(&kv, 2u) == EMBAC_OK);
 	assert(embac_kv_get(&kv, 2u, read_buf, sizeof(read_buf), &actual) ==
 	       EMBAC_ERROR_NOT_INITIALIZED);
+
+	/* 5. KV torn-write & CRC32 bit-flip resilience */
+	embac_kv_t kv2 = {0};
+	assert(embac_kv_init(&kv2, &flash, 8192u, 8192u) == EMBAC_OK);
+	assert(embac_kv_set(&kv2, 0x10u, "v1", 2u) == EMBAC_OK);
+	assert(embac_kv_set(&kv2, 0x10u, "v2", 2u) == EMBAC_OK);
+	size_t corrupt_off =
+	    kv2._base + (size_t)kv2._active_bank * kv2._bank_size +
+	    kv2._write_cursor - 4u;
+	embac_fake_nrf_rram_mem[corrupt_off] ^= 0x01u;
+	assert(embac_kv_get(&kv2, 0x10u, read_buf, sizeof(read_buf), &actual) ==
+	       EMBAC_OK);
+	assert(actual == 2u && memcmp(read_buf, "v1", 2u) == 0);
+
+	size_t tail_off = kv2._base + (size_t)kv2._active_bank * kv2._bank_size +
+	                  kv2._write_cursor;
+	embac_fake_nrf_rram_mem[tail_off + 0u] = 0x45u;
+	embac_fake_nrf_rram_mem[tail_off + 1u] = 0x4Bu;
+	embac_fake_nrf_rram_mem[tail_off + 2u] = 0xAAu;
+	embac_fake_nrf_rram_mem[tail_off + 3u] = 0x55u;
+	memset(&kv2, 0, sizeof(kv2));
+	assert(embac_kv_init(&kv2, &flash, 8192u, 8192u) == EMBAC_OK);
+	assert(kv2._base + (size_t)kv2._active_bank * kv2._bank_size +
+	           kv2._write_cursor ==
+	       tail_off);
+	assert(embac_kv_get(&kv2, 0x10u, read_buf, sizeof(read_buf), &actual) ==
+	       EMBAC_OK);
+	assert(actual == 2u && memcmp(read_buf, "v1", 2u) == 0);
+	assert(embac_kv_set(&kv2, 0x10u, "v3", 2u) == EMBAC_OK);
+	assert(embac_kv_get(&kv2, 0x10u, read_buf, sizeof(read_buf), &actual) ==
+	       EMBAC_OK);
+	assert(actual == 2u && memcmp(read_buf, "v3", 2u) == 0);
 
 	assert(embac_flash_deinit(&flash) == EMBAC_OK);
 	assert(embac_clocks_deinit(&clocks) == EMBAC_OK);

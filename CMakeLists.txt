@@ -59,7 +59,7 @@ elseif(EMBAC_DEVICE_FAMILY STREQUAL "nrf")
     drivers/nrf/platform.c drivers/nrf/clocks.c drivers/nrf/gpio.c
     drivers/nrf/exti.c drivers/nrf/uarte.c drivers/nrf/twi.c
     drivers/nrf/spim.c drivers/nrf/pwm.c drivers/nrf/saadc.c
-    drivers/nrf/wdt.c drivers/nrf/flash.c
+    drivers/nrf/wdt.c drivers/nrf/flash.c drivers/nrf/grtc.c
     drivers/nrf/unsupported.c drivers/nrf/interrupts.c)
   set(EMBAC_DRIVER_DIR drivers/nrf)
 else()
@@ -173,7 +173,7 @@ if(EMBAC_BUILD_EXAMPLES)
       devices/nrf54lm20a/startup_nrf54lm20a.c
       examples/nrf54lm20_bringup/main.c)
     set_target_properties(embac_nrf54lm20_bringup PROPERTIES SUFFIX ".elf")
-    target_link_libraries(embac_nrf54lm20_bringup PRIVATE embac embac_runtime embac_services gcc)
+    target_link_libraries(embac_nrf54lm20_bringup PRIVATE embac embac_runtime embac_services embac_cmsis gcc)
     target_compile_options(embac_nrf54lm20_bringup PRIVATE -Wall -Wextra -Werror -Wpedantic)
     target_link_options(embac_nrf54lm20_bringup PRIVATE -nostdlib -nostartfiles
       "-T${CMAKE_CURRENT_SOURCE_DIR}/devices/nrf54lm20a/nrf54lm20a.ld" -Wl,--gc-sections)
@@ -186,7 +186,7 @@ if(EMBAC_BUILD_EXAMPLES)
       tests/hil/suites/test_internal.c
       tests/hil/main_nrf54lm20.c)
     set_target_properties(embac_hil_nrf54lm20 PROPERTIES SUFFIX ".elf")
-    target_link_libraries(embac_hil_nrf54lm20 PRIVATE embac embac_runtime embac_services gcc)
+    target_link_libraries(embac_hil_nrf54lm20 PRIVATE embac embac_runtime embac_services embac_cmsis gcc)
     target_compile_options(embac_hil_nrf54lm20 PRIVATE -Wall -Wextra -Werror -Wpedantic)
     target_link_options(embac_hil_nrf54lm20 PRIVATE -nostdlib -nostartfiles
       "-T${CMAKE_CURRENT_SOURCE_DIR}/devices/nrf54lm20a/nrf54lm20a.ld" -Wl,--gc-sections)
@@ -203,6 +203,11 @@ if(EMBAC_HOST_TEST)
     target_link_libraries(embac_register_tests PRIVATE embac embac_cmsis)
     target_compile_options(embac_register_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
     add_test(NAME ${EMBAC_DEVICE}_registers COMMAND embac_register_tests)
+    add_executable(embac_runtime_tests tests/host/test_runtime_services.c tests/support/fake_registers.c)
+    target_include_directories(embac_runtime_tests BEFORE PRIVATE tests/support drivers/stm32)
+    target_link_libraries(embac_runtime_tests PRIVATE embac embac_runtime embac_services embac_cmsis)
+    target_compile_options(embac_runtime_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
+    add_test(NAME ${EMBAC_DEVICE}_runtime_services COMMAND embac_runtime_tests)
     if(EMBAC_BUILD_BLUETOOTH)
       add_executable(embac_bluetooth_tests tests/host/test_bluetooth.c tests/support/fake_registers.c tests/support/fake_wb_transport.c)
       target_include_directories(embac_bluetooth_tests BEFORE PRIVATE tests/support drivers/stm32)
