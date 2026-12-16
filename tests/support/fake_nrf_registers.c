@@ -10,6 +10,13 @@ NRF_UARTE_Type embac_fake_nrf_uarte00, embac_fake_nrf_uarte20,
     embac_fake_nrf_uarte21, embac_fake_nrf_uarte22, embac_fake_nrf_uarte30;
 NRF_TWI_Type embac_fake_nrf_twi20, embac_fake_nrf_twi21, embac_fake_nrf_twi22,
     embac_fake_nrf_twi30;
+NRF_SPIM_Type embac_fake_nrf_spim00, embac_fake_nrf_spim20,
+    embac_fake_nrf_spim21, embac_fake_nrf_spim22, embac_fake_nrf_spim30;
+NRF_PWM_Type embac_fake_nrf_pwm20, embac_fake_nrf_pwm21;
+NRF_SAADC_Type embac_fake_nrf_saadc;
+NRF_WDT_Type embac_fake_nrf_wdt30;
+NRF_RRAMC_Type embac_fake_nrf_rramc;
+uint8_t embac_fake_nrf_rram_mem[16384];
 NRF_GPIOTE_Type embac_fake_nrf_gpiote20;
 bool embac_nrf_test_irq_enabled[320];
 void (*embac_nrf_test_poll_hook)(void);
@@ -30,6 +37,18 @@ void embac_nrf_test_reset(void) {
 	memset(&embac_fake_nrf_twi21, 0, sizeof(embac_fake_nrf_twi21));
 	memset(&embac_fake_nrf_twi22, 0, sizeof(embac_fake_nrf_twi22));
 	memset(&embac_fake_nrf_twi30, 0, sizeof(embac_fake_nrf_twi30));
+	memset(&embac_fake_nrf_spim00, 0, sizeof(embac_fake_nrf_spim00));
+	memset(&embac_fake_nrf_spim20, 0, sizeof(embac_fake_nrf_spim20));
+	memset(&embac_fake_nrf_spim21, 0, sizeof(embac_fake_nrf_spim21));
+	memset(&embac_fake_nrf_spim22, 0, sizeof(embac_fake_nrf_spim22));
+	memset(&embac_fake_nrf_spim30, 0, sizeof(embac_fake_nrf_spim30));
+	memset(&embac_fake_nrf_pwm20, 0, sizeof(embac_fake_nrf_pwm20));
+	memset(&embac_fake_nrf_pwm21, 0, sizeof(embac_fake_nrf_pwm21));
+	memset(&embac_fake_nrf_saadc, 0, sizeof(embac_fake_nrf_saadc));
+	memset(&embac_fake_nrf_wdt30, 0, sizeof(embac_fake_nrf_wdt30));
+	memset(&embac_fake_nrf_rramc, 0, sizeof(embac_fake_nrf_rramc));
+	embac_fake_nrf_rramc.READY = 1u;
+	memset(embac_fake_nrf_rram_mem, 0xff, sizeof(embac_fake_nrf_rram_mem));
 	memset(&embac_fake_nrf_gpiote20, 0, sizeof(embac_fake_nrf_gpiote20));
 	memset(embac_nrf_test_irq_enabled, 0, sizeof(embac_nrf_test_irq_enabled));
 	embac_nrf_test_poll_hook = NULL;

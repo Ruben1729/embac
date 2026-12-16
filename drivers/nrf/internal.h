@@ -1,12 +1,17 @@
 #ifndef EMBAC_NRF_INTERNAL_H
 #define EMBAC_NRF_INTERNAL_H
 #include <embac/device.h>
+#include <embac/hal/adc.h>
 #include <embac/hal/comparator.h>
 #include <embac/hal/dac.h>
 #include <embac/hal/exti.h>
+#include <embac/hal/flash.h>
 #include <embac/hal/i2c.h>
+#include <embac/hal/pwm.h>
+#include <embac/hal/spi.h>
 #include <embac/hal/time.h>
 #include <embac/hal/uart.h>
+#include <embac/hal/wdt.h>
 #include <limits.h>
 
 #include "nrf54lm20a_regs.h"
@@ -19,6 +24,8 @@
 #define EMBAC_NRF_PORT_COUNT 4u
 #define EMBAC_NRF_UART_COUNT 5u
 #define EMBAC_NRF_I2C_COUNT 4u
+#define EMBAC_NRF_SPI_COUNT 5u
+#define EMBAC_NRF_PWM_COUNT 2u
 #define EMBAC_NRF_SLOT_COUNT 5u
 #define EMBAC_NRF_GPIOTE_CHANNELS 8u
 #define EMBAC_NRF_IRQ_MAX 320u
@@ -38,6 +45,30 @@ struct embac_i2c_descriptor {
 	uint16_t irq;
 	uint8_t port_mask;
 };
+struct embac_spi_descriptor {
+	NRF_SPIM_Type* regs;
+	uint8_t id, slot;
+	uint16_t irq;
+	uint8_t port_mask;
+};
+struct embac_pwm_descriptor {
+	NRF_PWM_Type* regs;
+	uint8_t id;
+	uint8_t port_mask;
+};
+struct embac_adc_descriptor {
+	NRF_SAADC_Type* regs;
+	uint8_t id;
+};
+struct embac_wdt_descriptor {
+	NRF_WDT_Type* regs;
+	uint8_t id;
+};
+struct embac_flash_descriptor {
+	NRF_RRAMC_Type* regs;
+	uintptr_t base;
+	size_t size, erase_block_size, write_granularity;
+};
 typedef struct {
 	NRF_GPIO_Type* regs;
 	uint32_t mask, reserved;
@@ -47,9 +78,16 @@ extern const embac_nrf_port_t embac_nrf_ports[EMBAC_NRF_PORT_COUNT];
 extern const embac_pin_t embac_nrf_lfxo_pins[2];
 extern const embac_uart_instance_t embac_nrf_uarts[EMBAC_NRF_UART_COUNT];
 extern const embac_i2c_instance_t embac_nrf_i2cs[EMBAC_NRF_I2C_COUNT];
+extern const embac_spi_instance_t embac_nrf_spis[EMBAC_NRF_SPI_COUNT];
+extern const embac_pwm_instance_t embac_nrf_pwms[EMBAC_NRF_PWM_COUNT];
 
 extern embac_uart_t* embac_nrf_uart_owners[EMBAC_NRF_UART_COUNT];
 extern embac_i2c_t* embac_nrf_i2c_owners[EMBAC_NRF_I2C_COUNT];
+extern embac_spi_controller_t* embac_nrf_spi_owners[EMBAC_NRF_SPI_COUNT];
+extern embac_pwm_t* embac_nrf_pwm_owners[EMBAC_NRF_PWM_COUNT];
+extern embac_adc_t* embac_nrf_adc_owner;
+extern embac_wdt_t* embac_nrf_wdt_owner;
+extern embac_flash_t* embac_nrf_flash_owner;
 extern const void* embac_nrf_slot_owners[EMBAC_NRF_SLOT_COUNT];
 extern embac_exti_input_t* embac_nrf_exti_owners[EMBAC_NRF_GPIOTE_CHANNELS];
 extern embac_clocks_t* embac_nrf_active_clocks;

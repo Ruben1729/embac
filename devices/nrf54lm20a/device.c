@@ -76,10 +76,66 @@ const struct embac_i2c_descriptor embac_device_twi30 = {
     .irq = NRF54LM20_SERIAL30_IRQn,
     .port_mask = (1u << 0u)};
 
+const struct embac_spi_descriptor embac_device_spim00 = {
+    .regs = NRF_SPIM00,
+    .id = 0u,
+    .slot = 0u,
+    .irq = NRF54LM20_UARTE00_IRQn,
+    .port_mask = (1u << 2u)};
+const struct embac_spi_descriptor embac_device_spim20 = {
+    .regs = NRF_SPIM20,
+    .id = 1u,
+    .slot = 1u,
+    .irq = NRF54LM20_SERIAL20_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u)};
+const struct embac_spi_descriptor embac_device_spim21 = {
+    .regs = NRF_SPIM21,
+    .id = 2u,
+    .slot = 2u,
+    .irq = NRF54LM20_SERIAL21_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u)};
+const struct embac_spi_descriptor embac_device_spim22 = {
+    .regs = NRF_SPIM22,
+    .id = 3u,
+    .slot = 3u,
+    .irq = NRF54LM20_SERIAL22_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u)};
+const struct embac_spi_descriptor embac_device_spim30 = {
+    .regs = NRF_SPIM30,
+    .id = 4u,
+    .slot = 4u,
+    .irq = NRF54LM20_SERIAL30_IRQn,
+    .port_mask = (1u << 0u)};
+
+const struct embac_pwm_descriptor embac_device_pwm20 = {
+    .regs = NRF_PWM20, .id = 0u, .port_mask = (1u << 1u) | (1u << 3u)};
+const struct embac_pwm_descriptor embac_device_pwm21 = {
+    .regs = NRF_PWM21, .id = 1u, .port_mask = (1u << 1u) | (1u << 3u)};
+const struct embac_adc_descriptor embac_device_saadc = {.regs = NRF_SAADC,
+                                                        .id = 0u};
+const struct embac_wdt_descriptor embac_device_wdt30 = {.regs = NRF_WDT30,
+                                                        .id = 0u};
+const struct embac_flash_descriptor embac_device_rram = {
+    .regs = NRF_RRAMC,
+#ifdef EMBAC_HOST_TEST
+    .base = 0u,
+    .size = 16384u,
+#else
+    /* Top 16 KiB user storage partition in 2036 KiB RRAM. */
+    .base = 0x001F8000u,
+    .size = 16384u,
+#endif
+    .erase_block_size = 4096u,
+    .write_granularity = 4u};
+
 const embac_uart_instance_t embac_nrf_uarts[EMBAC_NRF_UART_COUNT] = {
     EMBAC_UARTE00, EMBAC_UARTE20, EMBAC_UARTE21, EMBAC_UARTE22, EMBAC_UARTE30};
 const embac_i2c_instance_t embac_nrf_i2cs[EMBAC_NRF_I2C_COUNT] = {
     EMBAC_TWIM20, EMBAC_TWIM21, EMBAC_TWIM22, EMBAC_TWIM30};
+const embac_spi_instance_t embac_nrf_spis[EMBAC_NRF_SPI_COUNT] = {
+    EMBAC_SPIM00, EMBAC_SPIM20, EMBAC_SPIM21, EMBAC_SPIM22, EMBAC_SPIM30};
+const embac_pwm_instance_t embac_nrf_pwms[EMBAC_NRF_PWM_COUNT] = {
+    EMBAC_PWM20, EMBAC_PWM21};
 
 const char* embac_device_name(void) { return "nrf54lm20a"; }
 

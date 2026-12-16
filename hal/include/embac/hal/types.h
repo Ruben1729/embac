@@ -37,6 +37,11 @@ struct embac_dma_descriptor;
 struct embac_dac_descriptor;
 struct embac_comparator_descriptor;
 struct embac_clocks_descriptor;
+struct embac_spi_descriptor;
+struct embac_pwm_descriptor;
+struct embac_adc_descriptor;
+struct embac_wdt_descriptor;
+struct embac_flash_descriptor;
 typedef const struct embac_uart_descriptor* embac_uart_instance_t;
 typedef const struct embac_i2c_descriptor* embac_i2c_instance_t;
 typedef const struct embac_dma_descriptor* embac_dma_channel_instance_t;
@@ -44,5 +49,10 @@ typedef const struct embac_dac_descriptor* embac_dac_channel_instance_t;
 typedef const struct embac_comparator_descriptor* embac_comparator_instance_t;
 typedef const struct embac_clocks_descriptor* embac_clocks_instance_t;
 typedef embac_clocks_instance_t embac_rcc_instance_t;
+typedef const struct embac_spi_descriptor* embac_spi_instance_t;
+typedef const struct embac_pwm_descriptor* embac_pwm_instance_t;
+typedef const struct embac_adc_descriptor* embac_adc_instance_t;
+typedef const struct embac_wdt_descriptor* embac_wdt_instance_t;
+typedef const struct embac_flash_descriptor* embac_flash_instance_t;
 
 #endif

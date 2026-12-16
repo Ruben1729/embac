@@ -32,6 +32,39 @@ extern const struct embac_i2c_descriptor embac_device_twi30;
 #define EMBAC_TWIM30 (&embac_device_twi30)
 #define EMBAC_I2C30 (&embac_device_twi30)
 
+extern const struct embac_spi_descriptor embac_device_spim00;
+#define EMBAC_SPIM00 (&embac_device_spim00)
+#define EMBAC_SPI00 (&embac_device_spim00)
+extern const struct embac_spi_descriptor embac_device_spim20;
+#define EMBAC_SPIM20 (&embac_device_spim20)
+#define EMBAC_SPI20 (&embac_device_spim20)
+extern const struct embac_spi_descriptor embac_device_spim21;
+#define EMBAC_SPIM21 (&embac_device_spim21)
+#define EMBAC_SPI21 (&embac_device_spim21)
+extern const struct embac_spi_descriptor embac_device_spim22;
+#define EMBAC_SPIM22 (&embac_device_spim22)
+#define EMBAC_SPI22 (&embac_device_spim22)
+extern const struct embac_spi_descriptor embac_device_spim30;
+#define EMBAC_SPIM30 (&embac_device_spim30)
+#define EMBAC_SPI30 (&embac_device_spim30)
+
+extern const struct embac_pwm_descriptor embac_device_pwm20;
+#define EMBAC_PWM20 (&embac_device_pwm20)
+extern const struct embac_pwm_descriptor embac_device_pwm21;
+#define EMBAC_PWM21 (&embac_device_pwm21)
+
+extern const struct embac_adc_descriptor embac_device_saadc;
+#define EMBAC_SAADC (&embac_device_saadc)
+#define EMBAC_ADC0 (&embac_device_saadc)
+
+extern const struct embac_wdt_descriptor embac_device_wdt30;
+#define EMBAC_WDT30 (&embac_device_wdt30)
+#define EMBAC_WDT0 (&embac_device_wdt30)
+
+extern const struct embac_flash_descriptor embac_device_rram;
+#define EMBAC_RRAM (&embac_device_rram)
+#define EMBAC_FLASH0 (&embac_device_rram)
+
 /* GPIO pins across P0 (low-power), P1 (peripheral), P2 (MCU), P3 (peripheral).
  */
 #define EMBAC_PIN_P0_00 EMBAC_PIN(0u, 0u)

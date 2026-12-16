@@ -174,6 +174,71 @@ typedef struct {
 #define NRF_GPIOTE_CONFIG_POLARITY_HiToLo (2u << NRF_GPIOTE_CONFIG_POLARITY_Pos)
 #define NRF_GPIOTE_CONFIG_POLARITY_Toggle (3u << NRF_GPIOTE_CONFIG_POLARITY_Pos)
 
+typedef struct {
+	volatile uint32_t TASKS_START;
+	volatile uint32_t TASKS_STOP;
+	volatile uint32_t EVENTS_END;
+	volatile uint32_t EVENTS_STOPPED;
+	volatile uint32_t ENABLE;
+	struct {
+		volatile uint32_t SCK;
+		volatile uint32_t MOSI;
+		volatile uint32_t MISO;
+	} PSEL;
+	volatile uint32_t FREQUENCY;
+	volatile uint32_t CONFIG;
+	struct {
+		NRF_EASYDMA_CHAN_Type TX;
+		NRF_EASYDMA_CHAN_Type RX;
+	} DMA;
+} NRF_SPIM_Type;
+
+#define NRF_SPIM_ENABLE_Disabled 0u
+#define NRF_SPIM_ENABLE_Enabled 7u
+#define NRF_SPIM_CONFIG_ORDER_LsbFirst (1u << 0u)
+#define NRF_SPIM_CONFIG_CPHA_Trailing (1u << 1u)
+#define NRF_SPIM_CONFIG_CPOL_ActiveLow (1u << 2u)
+
+typedef struct {
+	volatile uint32_t TASKS_SEQSTART0;
+	volatile uint32_t TASKS_STOP;
+	volatile uint32_t ENABLE;
+	volatile uint32_t PRESCALER;
+	volatile uint32_t COUNTERTOP;
+	volatile uint32_t PSEL_OUT0;
+	volatile uint32_t DUTY;
+} NRF_PWM_Type;
+
+typedef struct {
+	volatile uint32_t TASKS_START;
+	volatile uint32_t TASKS_SAMPLE;
+	volatile uint32_t TASKS_STOP;
+	volatile uint32_t EVENTS_END;
+	volatile uint32_t ENABLE;
+	volatile uint32_t RESOLUTION;
+	volatile uint32_t CH0_PSELP;
+	volatile uint32_t RESULT_PTR;
+	volatile uint32_t RESULT_MAXCNT;
+	volatile uint32_t SAMPLE_VALUE;
+} NRF_SAADC_Type;
+
+typedef struct {
+	volatile uint32_t TASKS_START;
+	volatile uint32_t CRV;
+	volatile uint32_t RREN;
+	volatile uint32_t RR0;
+	volatile uint32_t RUNSTATUS;
+} NRF_WDT_Type;
+
+#define NRF_WDT_RR_RELOAD 0x6E524635u
+
+typedef struct {
+	volatile uint32_t CONFIG;
+	volatile uint32_t READY;
+} NRF_RRAMC_Type;
+
+#define NRF_RRAMC_CONFIG_WEN (1u << 0u)
+
 /* nRF54LM20A IRQ numbers (application core NVIC) */
 enum {
 	NRF54LM20_UARTE00_IRQn = 74u,
@@ -201,6 +266,16 @@ enum {
 #define NRF_TWI21 ((NRF_TWI_Type*)0x500C7000UL)
 #define NRF_TWI22 ((NRF_TWI_Type*)0x500C8000UL)
 #define NRF_TWI30 ((NRF_TWI_Type*)0x50104000UL)
+#define NRF_SPIM00 ((NRF_SPIM_Type*)0x5004A000UL)
+#define NRF_SPIM20 ((NRF_SPIM_Type*)0x500C6000UL)
+#define NRF_SPIM21 ((NRF_SPIM_Type*)0x500C7000UL)
+#define NRF_SPIM22 ((NRF_SPIM_Type*)0x500C8000UL)
+#define NRF_SPIM30 ((NRF_SPIM_Type*)0x50104000UL)
+#define NRF_PWM20 ((NRF_PWM_Type*)0x500D2000UL)
+#define NRF_PWM21 ((NRF_PWM_Type*)0x500D3000UL)
+#define NRF_SAADC ((NRF_SAADC_Type*)0x500D5000UL)
+#define NRF_WDT30 ((NRF_WDT_Type*)0x50108000UL)
+#define NRF_RRAMC ((NRF_RRAMC_Type*)0x5004B000UL)
 #define NRF_GPIOTE20 ((NRF_GPIOTE_Type*)0x500DA000UL)
 #endif
 

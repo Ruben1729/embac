@@ -2,6 +2,11 @@
 
 embac_uart_t* embac_nrf_uart_owners[EMBAC_NRF_UART_COUNT];
 embac_i2c_t* embac_nrf_i2c_owners[EMBAC_NRF_I2C_COUNT];
+embac_spi_controller_t* embac_nrf_spi_owners[EMBAC_NRF_SPI_COUNT];
+embac_pwm_t* embac_nrf_pwm_owners[EMBAC_NRF_PWM_COUNT];
+embac_adc_t* embac_nrf_adc_owner;
+embac_wdt_t* embac_nrf_wdt_owner;
+embac_flash_t* embac_nrf_flash_owner;
 const void* embac_nrf_slot_owners[EMBAC_NRF_SLOT_COUNT];
 embac_exti_input_t* embac_nrf_exti_owners[EMBAC_NRF_GPIOTE_CHANNELS];
 embac_clocks_t* embac_nrf_active_clocks;
