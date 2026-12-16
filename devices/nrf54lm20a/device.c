@@ -14,98 +14,112 @@ const embac_pin_t embac_nrf_lfxo_pins[2] = {EMBAC_PIN_P0_00, EMBAC_PIN_P0_01};
 const struct embac_clocks_descriptor embac_device_clocks = {.device = 1u};
 
 /* Serial instance slots:
- *   slot 0: UARTE00 (MCU domain, P2 pins)
- *   slot 1: UARTE20 / TWIM20 / TWIS20 (Peripheral domain, P1/P3 pins)
- *   slot 2: UARTE21 / TWIM21 / TWIS21 (Peripheral domain, P1/P3 pins)
- *   slot 3: UARTE22 / TWIM22 / TWIS22 (Peripheral domain, P1/P3 pins)
- *   slot 4: UARTE30 / TWIM30 / TWIS30 (Low-power domain, P0 pins)
+ *   slot 0: UARTE00 / SPIM00 (MCU domain, P2 pins)
+ *   slot 1: UARTE20 / TWIM20 / TWIS20 / SPIM20 (Peripheral domain, P1/P3 pins)
+ *   slot 2: UARTE21 / TWIM21 / TWIS21 / SPIM21 (Peripheral domain, P1/P3 pins)
+ *   slot 3: UARTE22 / TWIM22 / TWIS22 / SPIM22 (Peripheral domain, P1/P3 pins)
+ *   slot 4: UARTE30 / TWIM30 / TWIS30 / SPIM30 (Low-power domain, P0 pins)
  */
 const struct embac_uart_descriptor embac_device_uarte00 = {
     .regs = NRF_UARTE00,
     .id = 0u,
     .slot = 0u,
-    .irq = NRF54LM20_UARTE00_IRQn,
+    .irq = (uint16_t)SERIAL00_IRQn,
     .port_mask = (1u << 2u)};
 const struct embac_uart_descriptor embac_device_uarte20 = {
     .regs = NRF_UARTE20,
     .id = 1u,
     .slot = 1u,
-    .irq = NRF54LM20_SERIAL20_IRQn,
+    .irq = (uint16_t)SERIAL20_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_uart_descriptor embac_device_uarte21 = {
     .regs = NRF_UARTE21,
     .id = 2u,
     .slot = 2u,
-    .irq = NRF54LM20_SERIAL21_IRQn,
+    .irq = (uint16_t)SERIAL21_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_uart_descriptor embac_device_uarte22 = {
     .regs = NRF_UARTE22,
     .id = 3u,
     .slot = 3u,
-    .irq = NRF54LM20_SERIAL22_IRQn,
+    .irq = (uint16_t)SERIAL22_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_uart_descriptor embac_device_uarte30 = {
     .regs = NRF_UARTE30,
     .id = 4u,
     .slot = 4u,
-    .irq = NRF54LM20_SERIAL30_IRQn,
+    .irq = (uint16_t)SERIAL30_IRQn,
     .port_mask = (1u << 0u)};
 
 const struct embac_i2c_descriptor embac_device_twi20 = {
-    .regs = NRF_TWI20,
+    .twim = NRF_TWIM20,
+    .twis = NRF_TWIS20,
     .id = 0u,
     .slot = 1u,
-    .irq = NRF54LM20_SERIAL20_IRQn,
+    .irq = (uint16_t)SERIAL20_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_i2c_descriptor embac_device_twi21 = {
-    .regs = NRF_TWI21,
+    .twim = NRF_TWIM21,
+    .twis = NRF_TWIS21,
     .id = 1u,
     .slot = 2u,
-    .irq = NRF54LM20_SERIAL21_IRQn,
+    .irq = (uint16_t)SERIAL21_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_i2c_descriptor embac_device_twi22 = {
-    .regs = NRF_TWI22,
+    .twim = NRF_TWIM22,
+    .twis = NRF_TWIS22,
     .id = 2u,
     .slot = 3u,
-    .irq = NRF54LM20_SERIAL22_IRQn,
+    .irq = (uint16_t)SERIAL22_IRQn,
     .port_mask = (1u << 1u) | (1u << 3u)};
 const struct embac_i2c_descriptor embac_device_twi30 = {
-    .regs = NRF_TWI30,
+    .twim = NRF_TWIM30,
+    .twis = NRF_TWIS30,
     .id = 3u,
     .slot = 4u,
-    .irq = NRF54LM20_SERIAL30_IRQn,
+    .irq = (uint16_t)SERIAL30_IRQn,
     .port_mask = (1u << 0u)};
 
 const struct embac_spi_descriptor embac_device_spim00 = {
     .regs = NRF_SPIM00,
     .id = 0u,
     .slot = 0u,
-    .irq = NRF54LM20_UARTE00_IRQn,
-    .port_mask = (1u << 2u)};
+    .irq = (uint16_t)SERIAL00_IRQn,
+    .port_mask = (1u << 2u),
+    .core_hz = 128000000u,
+    .min_divisor = 4u};
 const struct embac_spi_descriptor embac_device_spim20 = {
     .regs = NRF_SPIM20,
     .id = 1u,
     .slot = 1u,
-    .irq = NRF54LM20_SERIAL20_IRQn,
-    .port_mask = (1u << 1u) | (1u << 3u)};
+    .irq = (uint16_t)SERIAL20_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u),
+    .core_hz = 16000000u,
+    .min_divisor = 2u};
 const struct embac_spi_descriptor embac_device_spim21 = {
     .regs = NRF_SPIM21,
     .id = 2u,
     .slot = 2u,
-    .irq = NRF54LM20_SERIAL21_IRQn,
-    .port_mask = (1u << 1u) | (1u << 3u)};
+    .irq = (uint16_t)SERIAL21_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u),
+    .core_hz = 16000000u,
+    .min_divisor = 2u};
 const struct embac_spi_descriptor embac_device_spim22 = {
     .regs = NRF_SPIM22,
     .id = 3u,
     .slot = 3u,
-    .irq = NRF54LM20_SERIAL22_IRQn,
-    .port_mask = (1u << 1u) | (1u << 3u)};
+    .irq = (uint16_t)SERIAL22_IRQn,
+    .port_mask = (1u << 1u) | (1u << 3u),
+    .core_hz = 16000000u,
+    .min_divisor = 2u};
 const struct embac_spi_descriptor embac_device_spim30 = {
     .regs = NRF_SPIM30,
     .id = 4u,
     .slot = 4u,
-    .irq = NRF54LM20_SERIAL30_IRQn,
-    .port_mask = (1u << 0u)};
+    .irq = (uint16_t)SERIAL30_IRQn,
+    .port_mask = (1u << 0u),
+    .core_hz = 16000000u,
+    .min_divisor = 2u};
 
 const struct embac_pwm_descriptor embac_device_pwm20 = {
     .regs = NRF_PWM20, .id = 0u, .port_mask = (1u << 1u) | (1u << 3u)};

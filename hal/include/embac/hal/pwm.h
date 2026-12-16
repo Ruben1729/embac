@@ -19,6 +19,7 @@ typedef struct {
 	embac_pin_t _pin;
 	uint32_t _top;
 	uint16_t _duty_permille;
+	uint16_t _seq_duty;
 } embac_pwm_t;
 
 static inline embac_pwm_config_t embac_pwm_config(

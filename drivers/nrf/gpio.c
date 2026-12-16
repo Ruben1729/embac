@@ -7,17 +7,23 @@ static bool valid(const embac_gpio_t* driver, uint8_t mode) {
 
 static uint32_t pull_bits(embac_gpio_pull_t pull) {
 	if (pull == EMBAC_GPIO_PULL_UP)
-		return NRF_GPIO_CNF_PULL_Pullup;
+		return GPIO_PIN_CNF_PULL_Pullup;
 	if (pull == EMBAC_GPIO_PULL_DOWN)
-		return NRF_GPIO_CNF_PULL_Pulldown;
-	return NRF_GPIO_CNF_PULL_Disabled;
+		return GPIO_PIN_CNF_PULL_Pulldown;
+	return GPIO_PIN_CNF_PULL_Disabled;
 }
 
-static uint32_t drive_bits(uint8_t mode, embac_gpio_speed_t speed) {
+static uint32_t build_cnf(uint8_t mode, embac_gpio_pull_t pull,
+                          embac_gpio_speed_t speed) {
 	bool high = speed >= EMBAC_GPIO_SPEED_HIGH;
-	if (mode == 2u)
-		return high ? NRF_GPIO_CNF_DRIVE_H0D1 : NRF_GPIO_CNF_DRIVE_S0D1;
-	return high ? NRF_GPIO_CNF_DRIVE_H0H1 : NRF_GPIO_CNF_DRIVE_S0S1;
+	uint32_t dir = mode ? GPIO_PIN_CNF_DIR_Output : GPIO_PIN_CNF_DIR_Input;
+	uint32_t input = mode == 1u ? GPIO_PIN_CNF_INPUT_Disconnect
+	                            : GPIO_PIN_CNF_INPUT_Connect;
+	uint32_t drive0 = high ? GPIO_PIN_CNF_DRIVE0_H0 : GPIO_PIN_CNF_DRIVE0_S0;
+	uint32_t drive1 = mode == 2u ? GPIO_PIN_CNF_DRIVE1_D1
+	                             : (high ? GPIO_PIN_CNF_DRIVE1_H1
+	                                     : GPIO_PIN_CNF_DRIVE1_S1);
+	return embac_nrf_pin_cnf(dir, input, pull_bits(pull), drive0, drive1);
 }
 
 static embac_status_t build(const embac_gpio_config_t* config,
@@ -49,12 +55,8 @@ static embac_status_t build(const embac_gpio_config_t* config,
 		                        ? config->initial_state ==
 		                              EMBAC_GPIO_RELEASED
 		                        : config->initial_level == EMBAC_GPIO_HIGH);
-	uint32_t cnf =
-	    (mode ? NRF_GPIO_CNF_DIR_Output : NRF_GPIO_CNF_DIR_Input) |
-	    (mode == 1u ? NRF_GPIO_CNF_INPUT_Disconnect
-	                : NRF_GPIO_CNF_INPUT_Connect) |
-	    pull_bits(config->pull) | drive_bits(mode, config->speed);
-	embac_nrf_pin_config(config->pin, cnf);
+	embac_nrf_pin_config(config->pin,
+	                     build_cnf(mode, config->pull, config->speed));
 	*driver = (embac_gpio_t){._self = driver,
 	                         ._clocks = embac_nrf_active_clocks,
 	                         ._pin = config->pin,

@@ -1,4 +1,4 @@
-/* Minimal C11 startup and vector table for nRF54LM20A (Cortex-M33). */
+/* C11 startup and full 306-entry Cortex-M33 vector table for nRF54LM20A. */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,6 +26,17 @@ void Default_Handler(void) {
 	for (;;) {
 	}
 }
+
+#define WEAK_DEFAULT __attribute__((weak, alias("Default_Handler")))
+
+void SERIAL00_IRQHandler(void) WEAK_DEFAULT;
+void SERIAL20_IRQHandler(void) WEAK_DEFAULT;
+void SERIAL21_IRQHandler(void) WEAK_DEFAULT;
+void SERIAL22_IRQHandler(void) WEAK_DEFAULT;
+void GPIOTE20_0_IRQHandler(void) WEAK_DEFAULT;
+void GPIOTE20_1_IRQHandler(void) WEAK_DEFAULT;
+void GRTC_0_IRQHandler(void) WEAK_DEFAULT;
+void SERIAL30_IRQHandler(void) WEAK_DEFAULT;
 
 void SysTick_Handler(void) { embac_systick_ms = embac_systick_ms + 1u; }
 
@@ -56,11 +67,21 @@ typedef union {
 	void (*handler)(void);
 } embac_vector_t;
 
+#define DEF {.handler = Default_Handler}
+#define DEF2 DEF, DEF
+#define DEF4 DEF2, DEF2
+#define DEF5 DEF4, DEF
+#define DEF8 DEF4, DEF4
+#define DEF10 DEF8, DEF2
+#define DEF16 DEF8, DEF8
+#define DEF32 DEF16, DEF16
+
+/* 16 core vectors + 290 external IRQs (0..289 up to VREGUSB_IRQn) = 306. */
 __attribute__((section(".isr_vector"), used))
-const embac_vector_t embac_nrf54lm20a_vectors[16] = {
+const embac_vector_t embac_nrf54lm20a_vectors[306] = {
     {.stack = &_estack},
     {.handler = Reset_Handler},
-    {.handler = Default_Handler},
+    {.handler = Default_Handler},           /* NMI */
     {.handler = embac_panic_fault_handler}, /* HardFault */
     {.handler = embac_panic_fault_handler}, /* MemManage */
     {.handler = embac_panic_fault_handler}, /* BusFault */
@@ -69,8 +90,36 @@ const embac_vector_t embac_nrf54lm20a_vectors[16] = {
     {.handler = 0},
     {.handler = 0},
     {.handler = 0},
-    {.handler = Default_Handler},
-    {.handler = Default_Handler},
+    {.handler = Default_Handler}, /* SVCall */
+    {.handler = Default_Handler}, /* DebugMon */
     {.handler = 0},
-    {.handler = Default_Handler},
-    {.handler = SysTick_Handler}};
+    {.handler = Default_Handler}, /* PendSV */
+    {.handler = SysTick_Handler},
+    /* IRQ 0..76 (77 entries) */
+    DEF32, DEF32, DEF10, DEF2, DEF,
+    /* IRQ 77: SERIAL00 */
+    {.handler = SERIAL00_IRQHandler},
+    /* IRQ 78..197 (120 entries) */
+    DEF32, DEF32, DEF32, DEF16, DEF8,
+    /* IRQ 198..200: SERIAL20..22 */
+    {.handler = SERIAL20_IRQHandler},
+    {.handler = SERIAL21_IRQHandler},
+    {.handler = SERIAL22_IRQHandler},
+    /* IRQ 201..217 (17 entries) */
+    DEF16, DEF,
+    /* IRQ 218..219: GPIOTE20_0..1 */
+    {.handler = GPIOTE20_0_IRQHandler},
+    {.handler = GPIOTE20_1_IRQHandler},
+    /* IRQ 220..225 (6 entries) */
+    DEF4, DEF2,
+    /* IRQ 226: GRTC_0 */
+    {.handler = GRTC_0_IRQHandler},
+    /* IRQ 227..259 (33 entries) */
+    DEF32, DEF,
+    /* IRQ 260: SERIAL30 */
+    {.handler = SERIAL30_IRQHandler},
+    /* IRQ 261..289 (29 entries) */
+    DEF16, DEF8, DEF5};
+
+_Static_assert(sizeof(embac_nrf54lm20a_vectors) == 306u * sizeof(embac_vector_t),
+               "Vector table must contain 306 entries");

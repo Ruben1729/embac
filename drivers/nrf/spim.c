@@ -65,35 +65,49 @@ embac_status_t embac_spi_controller_build(
 	}
 
 	NRF_SPIM_Type* regs = config->instance->regs;
-	regs->ENABLE = NRF_SPIM_ENABLE_Disabled;
+	regs->ENABLE = SPIM_ENABLE_ENABLE_Disabled;
 	regs->PSEL.SCK = embac_nrf_pin_psel(config->sck_pin);
 	regs->PSEL.MOSI = config->mosi_pin != EMBAC_PIN_NONE
 	                      ? embac_nrf_pin_psel(config->mosi_pin)
-	                      : NRF_PSEL_DISCONNECTED;
+	                      : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.MISO = config->miso_pin != EMBAC_PIN_NONE
 	                      ? embac_nrf_pin_psel(config->miso_pin)
-	                      : NRF_PSEL_DISCONNECTED;
-	embac_nrf_pin_config(config->sck_pin, NRF_GPIO_CNF_DIR_Output |
-	                                          NRF_GPIO_CNF_INPUT_Disconnect);
+	                      : EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.CSN = EMBAC_NRF_PSEL_DISCONNECTED;
+	uint32_t out_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Disconnect,
+	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_H0,
+	    GPIO_PIN_CNF_DRIVE1_H1);
+	uint32_t in_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Input, GPIO_PIN_CNF_INPUT_Connect,
+	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_S0,
+	    GPIO_PIN_CNF_DRIVE1_S1);
+	embac_nrf_pin_config(config->sck_pin, out_cnf);
 	if (config->mosi_pin != EMBAC_PIN_NONE)
-		embac_nrf_pin_config(config->mosi_pin,
-		                     NRF_GPIO_CNF_DIR_Output |
-		                         NRF_GPIO_CNF_INPUT_Disconnect);
+		embac_nrf_pin_config(config->mosi_pin, out_cnf);
 	if (config->miso_pin != EMBAC_PIN_NONE)
-		embac_nrf_pin_config(config->miso_pin,
-		                     NRF_GPIO_CNF_DIR_Input |
-		                         NRF_GPIO_CNF_INPUT_Connect);
+		embac_nrf_pin_config(config->miso_pin, in_cnf);
 
 	uint32_t scfg = 0u;
 	if (config->bit_order == EMBAC_SPI_LSB_FIRST)
-		scfg |= NRF_SPIM_CONFIG_ORDER_LsbFirst;
+		scfg |= (SPIM_CONFIG_ORDER_LsbFirst << SPIM_CONFIG_ORDER_Pos);
 	if (config->mode == EMBAC_SPI_MODE_1 || config->mode == EMBAC_SPI_MODE_3)
-		scfg |= NRF_SPIM_CONFIG_CPHA_Trailing;
+		scfg |= (SPIM_CONFIG_CPHA_Trailing << SPIM_CONFIG_CPHA_Pos);
 	if (config->mode == EMBAC_SPI_MODE_2 || config->mode == EMBAC_SPI_MODE_3)
-		scfg |= NRF_SPIM_CONFIG_CPOL_ActiveLow;
-	regs->FREQUENCY = config->frequency_hz;
+		scfg |= (SPIM_CONFIG_CPOL_ActiveLow << SPIM_CONFIG_CPOL_Pos);
+	uint32_t core_hz = config->instance->core_hz;
+	uint32_t divisor =
+	    (core_hz + config->frequency_hz - 1u) / config->frequency_hz;
+	if (divisor < config->instance->min_divisor)
+		divisor = config->instance->min_divisor;
+	if ((divisor & 1u) != 0u)
+		++divisor;
+	if (divisor > SPIM_PRESCALER_DIVISOR_Max)
+		divisor = SPIM_PRESCALER_DIVISOR_Max;
+	regs->PRESCALER = (divisor << SPIM_PRESCALER_DIVISOR_Pos) &
+	                  SPIM_PRESCALER_DIVISOR_Msk;
 	regs->CONFIG = scfg;
-	regs->ENABLE = NRF_SPIM_ENABLE_Enabled;
+	regs->ENABLE = SPIM_ENABLE_ENABLE_Enabled;
 
 	*driver = (embac_spi_controller_t){._self = driver,
 	                                   ._instance = config->instance,
@@ -123,7 +137,7 @@ embac_status_t embac_spi_controller_transfer(embac_spi_controller_t* driver,
 		return EMBAC_ERROR_NOT_INITIALIZED;
 	if (driver->_busy)
 		return EMBAC_ERROR_RESOURCE_BUSY;
-	if (length > 65535u || (length && !tx && !rx) ||
+	if (length > 0x7fffu || (length && !tx && !rx) ||
 	    (length && tx && !embac_device_dma_memory(tx, length)) ||
 	    (length && rx && !embac_device_dma_memory(rx, length)))
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
@@ -158,10 +172,11 @@ embac_status_t embac_spi_controller_deinit(embac_spi_controller_t* driver) {
 		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
 	NRF_SPIM_Type* regs = driver->_instance->regs;
-	regs->ENABLE = NRF_SPIM_ENABLE_Disabled;
-	regs->PSEL.SCK = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.MOSI = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.MISO = NRF_PSEL_DISCONNECTED;
+	regs->ENABLE = SPIM_ENABLE_ENABLE_Disabled;
+	regs->PSEL.SCK = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.MOSI = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.MISO = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.CSN = EMBAC_NRF_PSEL_DISCONNECTED;
 	embac_nrf_spi_owners[driver->_instance->id] = NULL;
 	embac_nrf_slot_release(driver->_instance->slot, driver);
 	for (uint8_t i = 0; i < driver->_pin_count; ++i)

@@ -9,18 +9,12 @@
 #include <embac/runtime/pm.h>
 #include <embac/runtime/timer.h>
 #include <embac/services/shell.h>
-
-extern volatile uint32_t embac_systick_ms;
-
-static uint32_t systick_now_ms(void* user) {
-	(void)user;
-	return embac_systick_ms;
-}
+#include <embac_nrf54_grtc.h>
 
 static void enter_sleep(embac_pm_state_t state, void* user) {
 	(void)state;
 	(void)user;
-	__asm__ volatile("wfi");
+	embac_nrf_grtc_wfi_ms(50u);
 }
 
 static embac_loop_t loop;
@@ -44,14 +38,15 @@ static void on_heartbeat(void* user) {
 }
 
 int main(void) {
-	(void)embac_time_set_source(systick_now_ms, NULL);
+	embac_nrf_grtc_init();
+	(void)embac_time_set_source(embac_nrf_grtc_now_ms, NULL);
 
 	embac_clocks_t clocks = {0};
 	embac_clocks_config_t ccfg = embac_clocks_config(EMBAC_CLOCKS);
 	embac_clocks_with_system_source(&ccfg, EMBAC_CLOCK_SOURCE_INTERNAL);
 	(void)embac_clocks_build(&ccfg, &clocks);
 
-	embac_gpio_output_config_t lcfg = embac_gpio_output_config(EMBAC_PIN_P1_10);
+	embac_gpio_output_config_t lcfg = embac_gpio_output_config(EMBAC_PIN_P1_22);
 	embac_gpio_output_with_initial_level(&lcfg, EMBAC_GPIO_LOW);
 	(void)embac_gpio_output_build(&lcfg, &status_led);
 

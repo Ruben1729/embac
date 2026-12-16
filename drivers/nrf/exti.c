@@ -9,15 +9,16 @@ static bool valid(const embac_exti_input_t* driver) {
 
 static uint32_t pull_bits(embac_gpio_pull_t pull) {
 	if (pull == EMBAC_GPIO_PULL_UP)
-		return NRF_GPIO_CNF_PULL_Pullup;
+		return GPIO_PIN_CNF_PULL_Pullup;
 	if (pull == EMBAC_GPIO_PULL_DOWN)
-		return NRF_GPIO_CNF_PULL_Pulldown;
-	return NRF_GPIO_CNF_PULL_Disabled;
+		return GPIO_PIN_CNF_PULL_Pulldown;
+	return GPIO_PIN_CNF_PULL_Disabled;
 }
 
 embac_status_t embac_exti_input_build(const embac_exti_input_config_t* config,
                                       embac_exti_input_t* driver) {
 	if (!config || !driver || !embac_device_pin_available(config->pin) ||
+	    !(0xAu & (1u << EMBAC_PIN_PORT(config->pin))) ||
 	    (unsigned)config->pull > 2u || (unsigned)config->edge < 1u ||
 	    (unsigned)config->edge > 3u || config->interrupt_priority >= 8u)
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
@@ -45,25 +46,35 @@ embac_status_t embac_exti_input_build(const embac_exti_input_config_t* config,
 	status = embac_nrf_pin_claim(config->pin, driver, false);
 	if (status != EMBAC_OK)
 		goto fail_clock;
-	status = embac_nrf_irq_acquire(NRF54LM20_GPIOTE20_0_IRQn,
+	status = embac_nrf_irq_acquire((uint16_t)EMBAC_NRF_GPIOTE20_IRQn,
 	                               config->interrupt_priority);
 	if (status != EMBAC_OK)
 		goto fail_pin;
 
-	embac_nrf_pin_config(config->pin, NRF_GPIO_CNF_DIR_Input |
-	                                      NRF_GPIO_CNF_INPUT_Connect |
-	                                      pull_bits(config->pull));
-	uint32_t polarity = config->edge == EMBAC_EXTI_RISING_EDGE
-	                        ? NRF_GPIOTE_CONFIG_POLARITY_LoToHi
+	embac_nrf_pin_config(config->pin,
+	                     embac_nrf_pin_cnf(GPIO_PIN_CNF_DIR_Input,
+	                                       GPIO_PIN_CNF_INPUT_Connect,
+	                                       pull_bits(config->pull),
+	                                       GPIO_PIN_CNF_DRIVE0_S0,
+	                                       GPIO_PIN_CNF_DRIVE1_S1));
+	uint32_t pol_enum = config->edge == EMBAC_EXTI_RISING_EDGE
+	                        ? GPIOTE_CONFIG_POLARITY_LoToHi
 	                    : config->edge == EMBAC_EXTI_FALLING_EDGE
-	                        ? NRF_GPIOTE_CONFIG_POLARITY_HiToLo
-	                        : NRF_GPIOTE_CONFIG_POLARITY_Toggle;
+	                        ? GPIOTE_CONFIG_POLARITY_HiToLo
+	                        : GPIOTE_CONFIG_POLARITY_Toggle;
+	uint32_t pin_idx = EMBAC_PIN_INDEX(config->pin);
+	uint32_t port_idx = EMBAC_PIN_PORT(config->pin);
 	NRF_GPIOTE20->EVENTS_IN[channel] = 0u;
 	NRF_GPIOTE20->CONFIG[channel] =
-	    NRF_GPIOTE_CONFIG_MODE_Event |
-	    (embac_nrf_pin_psel(config->pin) << NRF_GPIOTE_CONFIG_PSEL_Pos) |
-	    polarity;
+	    (GPIOTE_CONFIG_MODE_Event << GPIOTE_CONFIG_MODE_Pos) |
+	    ((pin_idx << GPIOTE_CONFIG_PSEL_Pos) & GPIOTE_CONFIG_PSEL_Msk) |
+	    ((port_idx << GPIOTE_CONFIG_PORT_Pos) & GPIOTE_CONFIG_PORT_Msk) |
+	    (pol_enum << GPIOTE_CONFIG_POLARITY_Pos);
+#ifdef NRF_TRUSTZONE_NONSECURE
 	NRF_GPIOTE20->INTENSET0 = 1u << channel;
+#else
+	NRF_GPIOTE20->INTENSET1 = 1u << channel;
+#endif
 
 	*driver = (embac_exti_input_t){._self = driver,
 	                               ._clocks = embac_nrf_active_clocks,
@@ -133,11 +144,16 @@ embac_status_t embac_exti_input_deinit(embac_exti_input_t* driver) {
 		return EMBAC_ERROR_NOT_INITIALIZED;
 	uint32_t key = embac_nrf_lock();
 	uint8_t ch = driver->_channel;
+#ifdef NRF_TRUSTZONE_NONSECURE
 	NRF_GPIOTE20->INTENCLR0 = 1u << ch;
-	NRF_GPIOTE20->CONFIG[ch] = NRF_GPIOTE_CONFIG_MODE_Disabled;
+#else
+	NRF_GPIOTE20->INTENCLR1 = 1u << ch;
+#endif
+	NRF_GPIOTE20->CONFIG[ch] =
+	    (GPIOTE_CONFIG_MODE_Disabled << GPIOTE_CONFIG_MODE_Pos);
 	NRF_GPIOTE20->EVENTS_IN[ch] = 0u;
 	embac_nrf_exti_owners[ch] = NULL;
-	embac_nrf_irq_release(NRF54LM20_GPIOTE20_0_IRQn);
+	embac_nrf_irq_release((uint16_t)EMBAC_NRF_GPIOTE20_IRQn);
 	embac_nrf_pin_release(driver->_pin, driver);
 	embac_nrf_clock_release(driver->_clocks);
 	driver->_self = NULL;

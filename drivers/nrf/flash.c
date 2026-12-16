@@ -15,12 +15,22 @@ static uint8_t* storage_ptr(const embac_flash_t* driver, size_t offset) {
 #endif
 }
 
+static void rram_wait_ready(const NRF_RRAMC_Type* regs) {
+	while ((regs->READY & RRAMC_READY_READY_Msk) == 0u) {
+	}
+}
+
+static void rram_wait_ready_next(const NRF_RRAMC_Type* regs) {
+	while ((regs->READYNEXT & RRAMC_READYNEXT_READYNEXT_Msk) == 0u) {
+	}
+}
+
 embac_status_t embac_flash_build(const embac_flash_config_t* config,
                                  embac_flash_t* driver) {
 	if (!config || !driver || config->instance != EMBAC_RRAM)
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	uint32_t key = embac_nrf_lock();
-	if (embac_nrf_flash_owner != NULL) {
+	if (embac_nrf_owner_used(driver) || embac_nrf_flash_owner != NULL) {
 		embac_nrf_unlock(key);
 		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
@@ -79,8 +89,18 @@ embac_status_t embac_flash_write(embac_flash_t* driver, size_t offset,
 	if (!length)
 		return EMBAC_OK;
 	NRF_RRAMC_Type* regs = driver->_instance->regs;
-	regs->CONFIG = NRF_RRAMC_CONFIG_WEN;
-	memcpy(storage_ptr(driver, offset), data, length);
+	rram_wait_ready(regs);
+	regs->CONFIG = RRAMC_CONFIG_WEN_Msk;
+	const uint8_t* src = data;
+	volatile uint32_t* dst = (volatile uint32_t*)(void*)storage_ptr(driver, offset);
+	for (size_t i = 0u; i < length; i += 4u) {
+		uint32_t word = (uint32_t)src[i] | ((uint32_t)src[i + 1u] << 8u) |
+		                ((uint32_t)src[i + 2u] << 16u) |
+		                ((uint32_t)src[i + 3u] << 24u);
+		rram_wait_ready_next(regs);
+		dst[i >> 2u] = word;
+	}
+	rram_wait_ready(regs);
 	regs->CONFIG = 0u;
 	return EMBAC_OK;
 }
@@ -96,8 +116,14 @@ embac_status_t embac_flash_erase(embac_flash_t* driver, size_t offset,
 	if (!length)
 		return EMBAC_OK;
 	NRF_RRAMC_Type* regs = driver->_instance->regs;
-	regs->CONFIG = NRF_RRAMC_CONFIG_WEN;
-	memset(storage_ptr(driver, offset), 0xff, length);
+	rram_wait_ready(regs);
+	regs->CONFIG = RRAMC_CONFIG_WEN_Msk;
+	volatile uint32_t* dst = (volatile uint32_t*)(void*)storage_ptr(driver, offset);
+	for (size_t i = 0u; i < length; i += 4u) {
+		rram_wait_ready_next(regs);
+		dst[i >> 2u] = 0xffffffffu;
+	}
+	rram_wait_ready(regs);
 	regs->CONFIG = 0u;
 	return EMBAC_OK;
 }

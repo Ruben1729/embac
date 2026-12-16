@@ -155,8 +155,12 @@ void embac_nrf_pin_config(embac_pin_t pin, uint32_t cnf) {
 
 void embac_nrf_pin_release(embac_pin_t pin, const void* owner) {
 	if (embac_device_pin_available(pin) && pin_owners[pin_slot(pin)] == owner) {
-		embac_nrf_pin_config(pin, NRF_GPIO_CNF_DIR_Input |
-		                              NRF_GPIO_CNF_INPUT_Disconnect);
+		embac_nrf_pin_config(
+		    pin, embac_nrf_pin_cnf(GPIO_PIN_CNF_DIR_Input,
+		                           GPIO_PIN_CNF_INPUT_Disconnect,
+		                           GPIO_PIN_CNF_PULL_Disabled,
+		                           GPIO_PIN_CNF_DRIVE0_S0,
+		                           GPIO_PIN_CNF_DRIVE1_S1));
 		pin_owners[pin_slot(pin)] = NULL;
 	}
 }
@@ -204,7 +208,8 @@ void embac_nrf_slot_release(uint8_t slot, const void* owner) {
 bool embac_nrf_owner_used(const void* owner) {
 	if (owner == NULL)
 		return true;
-	if (embac_nrf_active_clocks == owner)
+	if (embac_nrf_active_clocks == owner || embac_nrf_adc_owner == owner ||
+	    embac_nrf_wdt_owner == owner || embac_nrf_flash_owner == owner)
 		return true;
 	for (unsigned i = 0; i < EMBAC_NRF_PORT_COUNT * 32u; ++i)
 		if (pin_owners[i] == owner)
@@ -217,6 +222,12 @@ bool embac_nrf_owner_used(const void* owner) {
 			return true;
 	for (unsigned i = 0; i < EMBAC_NRF_I2C_COUNT; ++i)
 		if (embac_nrf_i2c_owners[i] == owner)
+			return true;
+	for (unsigned i = 0; i < EMBAC_NRF_SPI_COUNT; ++i)
+		if (embac_nrf_spi_owners[i] == owner)
+			return true;
+	for (unsigned i = 0; i < EMBAC_NRF_PWM_COUNT; ++i)
+		if (embac_nrf_pwm_owners[i] == owner)
 			return true;
 	for (unsigned i = 0; i < EMBAC_NRF_GPIOTE_CHANNELS; ++i)
 		if (embac_nrf_exti_owners[i] == owner)
@@ -276,7 +287,7 @@ void embac_nrf_dispatch_irq(uint16_t irq) {
 	for (unsigned i = 0; i < EMBAC_NRF_I2C_COUNT; ++i)
 		if (embac_nrf_i2c_owners[i] && embac_nrf_i2cs[i]->irq == irq)
 			embac_i2c_target_on_irq(embac_nrf_i2c_owners[i]);
-	if (irq == NRF54LM20_GPIOTE20_0_IRQn)
+	if (irq == (uint16_t)GPIOTE20_0_IRQn || irq == (uint16_t)GPIOTE20_1_IRQn)
 		embac_exti_on_irq();
 }
 

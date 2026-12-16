@@ -7,6 +7,7 @@ These unmodified source snapshots provide CMSIS core definitions and the registe
 | `cmsis-core` | [ARM CMSIS 5](https://github.com/ARM-software/CMSIS_5) | Included Apache-2.0 license |
 | `cmsis-device-g4` | [ST CMSIS device G4](https://github.com/STMicroelectronics/cmsis-device-g4) | Included Apache-2.0 license |
 | `cmsis-device-wb` | [ST CMSIS device WB](https://github.com/STMicroelectronics/cmsis-device-wb) | Included Apache-2.0 license |
+| `nrfx-mdk` | [Nordic Semiconductor nrfx MDK](https://github.com/NordicSemiconductor/nrfx/tree/master/mdk) | Included BSD-3-Clause license |
 | `stm32-wpan` | [STM32CubeWB v1.22.0](https://github.com/STMicroelectronics/STM32CubeWB/tree/v1.22.0/Middlewares/ST/STM32_WPAN) | Included ST SLA0044; command serializers, mailbox ABI reference headers, and signed WB3x CPU2 binary |
 
 [manifest.json](manifest.json) records the source URLs and SHA-256 of every vendored file. Upstream URLs identify the retrieval location; the committed file contents and hashes pin this snapshot. Updating a snapshot requires reviewing the source/license changes and regenerating those hashes. Builds use these local files without fetching upstream.

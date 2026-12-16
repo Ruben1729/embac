@@ -53,9 +53,11 @@ embac_status_t embac_clocks_build(const embac_clocks_config_t* config,
 	embac_nrf_unlock(key);
 
 	uint32_t start = embac_time_now_ms();
-	uint32_t old_pll = NRF_OSCILLATORS->PLL_FREQ;
-	NRF_OSCILLATORS->PLL_FREQ =
-	    target_hz == 128000000u ? NRF_OSC_PLL_FREQ_128M : NRF_OSC_PLL_FREQ_64M;
+	uint32_t pll_val =
+	    target_hz == 128000000u
+	        ? (OSCILLATORS_PLL_FREQ_FREQ_CK128M << OSCILLATORS_PLL_FREQ_FREQ_Pos)
+	        : (OSCILLATORS_PLL_FREQ_FREQ_CK64M << OSCILLATORS_PLL_FREQ_FREQ_Pos);
+	uint32_t old_pll = NRF_OSCILLATORS->PLL.FREQ;
 
 	if (config->hse_crystal_hz) {
 		NRF_CLOCK->EVENTS_XOSTARTED = 0u;
@@ -65,8 +67,20 @@ embac_status_t embac_clocks_build(const embac_clocks_config_t* config,
 		if (status != EMBAC_OK)
 			goto hardware_failed;
 	}
+	NRF_OSCILLATORS->PLL.FREQ = pll_val;
+#ifndef EMBAC_HOST_TEST
+	while ((NRF_OSCILLATORS->PLL.CURRENTFREQ &
+	        OSCILLATORS_PLL_CURRENTFREQ_CURRENTFREQ_Msk) != pll_val) {
+		if (embac_nrf_expired(start, config->startup_timeout_ms)) {
+			status = EMBAC_ERROR_TIMEOUT;
+			goto hardware_failed;
+		}
+		embac_nrf_poll();
+	}
+#endif
 	if (config->lse_crystal_hz) {
-		NRF_CLOCK->LFCLK_SRC = NRF_CLOCK_LFCLK_SRC_LFXO;
+		NRF_CLOCK->LFCLK.SRC =
+		    (CLOCK_LFCLK_SRC_SRC_LFXO << CLOCK_LFCLK_SRC_SRC_Pos);
 		NRF_CLOCK->EVENTS_LFCLKSTARTED = 0u;
 		NRF_CLOCK->TASKS_LFCLKSTART = 1u;
 		status = embac_nrf_wait_nonzero(&NRF_CLOCK->EVENTS_LFCLKSTARTED, start,
@@ -86,7 +100,7 @@ embac_status_t embac_clocks_build(const embac_clocks_config_t* config,
 	return EMBAC_OK;
 
 hardware_failed:
-	NRF_OSCILLATORS->PLL_FREQ = old_pll;
+	NRF_OSCILLATORS->PLL.FREQ = old_pll;
 	if (config->hse_crystal_hz)
 		NRF_CLOCK->TASKS_XOSTOP = 1u;
 	if (config->lse_crystal_hz)
@@ -107,7 +121,8 @@ embac_status_t embac_clocks_deinit(embac_clocks_t* clocks) {
 		embac_nrf_unlock(key);
 		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
-	NRF_OSCILLATORS->PLL_FREQ = NRF_OSC_PLL_FREQ_64M;
+	NRF_OSCILLATORS->PLL.FREQ =
+	    (OSCILLATORS_PLL_FREQ_FREQ_CK64M << OSCILLATORS_PLL_FREQ_FREQ_Pos);
 	if (clocks->_config.hse_crystal_hz)
 		NRF_CLOCK->TASKS_XOSTOP = 1u;
 	if (clocks->_config.lse_crystal_hz)

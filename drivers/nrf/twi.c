@@ -16,19 +16,19 @@ static bool instance_valid(embac_i2c_instance_t instance) {
 static uint32_t frequency_reg(uint32_t hz, uint32_t* actual_hz) {
 	if (hz >= 1000000u) {
 		*actual_hz = 1000000u;
-		return NRF_TWI_FREQ_1000K;
+		return TWIM_FREQUENCY_FREQUENCY_K1000;
 	}
 	if (hz >= 400000u) {
 		*actual_hz = 400000u;
-		return NRF_TWI_FREQ_400K;
+		return TWIM_FREQUENCY_FREQUENCY_K400;
 	}
 	if (hz >= 250000u) {
 		*actual_hz = 250000u;
-		return NRF_TWI_FREQ_250K;
+		return TWIM_FREQUENCY_FREQUENCY_K250;
 	}
 	if (hz >= 100000u) {
 		*actual_hz = 100000u;
-		return NRF_TWI_FREQ_100K;
+		return TWIM_FREQUENCY_FREQUENCY_K100;
 	}
 	return 0u;
 }
@@ -78,27 +78,37 @@ static embac_status_t build(const embac_i2c_config_t* config,
 	if (status != EMBAC_OK)
 		goto fail_scl;
 
-	uint32_t pin_cnf =
-	    NRF_GPIO_CNF_DIR_Input | NRF_GPIO_CNF_INPUT_Connect |
-	    NRF_GPIO_CNF_DRIVE_S0D1 |
-	    (config->internal_pullups ? NRF_GPIO_CNF_PULL_Pullup
-	                              : NRF_GPIO_CNF_PULL_Disabled);
+	uint32_t pin_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Input, GPIO_PIN_CNF_INPUT_Connect,
+	    config->internal_pullups ? GPIO_PIN_CNF_PULL_Pullup
+	                             : GPIO_PIN_CNF_PULL_Disabled,
+	    GPIO_PIN_CNF_DRIVE0_S0, GPIO_PIN_CNF_DRIVE1_D1);
 	embac_nrf_pin_config(config->scl_pin, pin_cnf);
 	embac_nrf_pin_config(config->sda_pin, pin_cnf);
 
-	NRF_TWI_Type* regs = config->instance->regs;
-	regs->ENABLE = NRF_TWI_ENABLE_Disabled;
-	regs->INTENCLR = 0xffffffffu;
-	regs->ERRORSRC = 0x7u;
-	regs->PSEL.SCL = embac_nrf_pin_psel(config->scl_pin);
-	regs->PSEL.SDA = embac_nrf_pin_psel(config->sda_pin);
 	if (role == 1u) {
-		regs->FREQUENCY = freq_reg;
-		regs->ENABLE = NRF_TWI_ENABLE_TWIM;
+		NRF_TWIM_Type* twim = config->instance->twim;
+		twim->ENABLE = TWIM_ENABLE_ENABLE_Disabled;
+		twim->INTENCLR = 0xffffffffu;
+		twim->ERRORSRC = TWIM_ERRORSRC_OVERRUN_Msk |
+		                 TWIM_ERRORSRC_ANACK_Msk | TWIM_ERRORSRC_DNACK_Msk;
+		twim->PSEL.SCL = embac_nrf_pin_psel(config->scl_pin);
+		twim->PSEL.SDA = embac_nrf_pin_psel(config->sda_pin);
+		twim->FREQUENCY = freq_reg;
+		twim->ENABLE = TWIM_ENABLE_ENABLE_Enabled;
 	} else {
-		regs->ADDRESS = config->address_7bit;
-		regs->ORC = 0xffu;
-		regs->ENABLE = NRF_TWI_ENABLE_TWIS;
+		NRF_TWIS_Type* twis = config->instance->twis;
+		twis->ENABLE = TWIS_ENABLE_ENABLE_Disabled;
+		twis->INTENCLR = 0xffffffffu;
+		twis->ERRORSRC = TWIS_ERRORSRC_OVERFLOW_Msk |
+		                 TWIS_ERRORSRC_DNACK_Msk | TWIS_ERRORSRC_OVERREAD_Msk;
+		twis->PSEL.SCL = embac_nrf_pin_psel(config->scl_pin);
+		twis->PSEL.SDA = embac_nrf_pin_psel(config->sda_pin);
+		twis->ADDRESS[0] = config->address_7bit;
+		twis->CONFIG =
+		    (TWIS_CONFIG_ADDRESS0_Enabled << TWIS_CONFIG_ADDRESS0_Pos);
+		twis->ORC = 0xffu;
+		twis->ENABLE = TWIS_ENABLE_ENABLE_Enabled;
 	}
 
 	*driver = (embac_i2c_t){._self = driver,
@@ -130,15 +140,23 @@ static embac_status_t deinit(embac_i2c_t* driver, uint8_t role) {
 		embac_nrf_unlock(key);
 		return EMBAC_ERROR_RESOURCE_BUSY;
 	}
-	NRF_TWI_Type* regs = driver->_instance->regs;
-	regs->INTENCLR = 0xffffffffu;
-	if (driver->_listening) {
-		embac_nrf_irq_release(driver->_instance->irq);
-		driver->_listening = false;
+	if (role == 1u) {
+		NRF_TWIM_Type* twim = driver->_instance->twim;
+		twim->INTENCLR = 0xffffffffu;
+		twim->ENABLE = TWIM_ENABLE_ENABLE_Disabled;
+		twim->PSEL.SCL = EMBAC_NRF_PSEL_DISCONNECTED;
+		twim->PSEL.SDA = EMBAC_NRF_PSEL_DISCONNECTED;
+	} else {
+		NRF_TWIS_Type* twis = driver->_instance->twis;
+		twis->INTENCLR = 0xffffffffu;
+		if (driver->_listening) {
+			embac_nrf_irq_release(driver->_instance->irq);
+			driver->_listening = false;
+		}
+		twis->ENABLE = TWIS_ENABLE_ENABLE_Disabled;
+		twis->PSEL.SCL = EMBAC_NRF_PSEL_DISCONNECTED;
+		twis->PSEL.SDA = EMBAC_NRF_PSEL_DISCONNECTED;
 	}
-	regs->ENABLE = NRF_TWI_ENABLE_Disabled;
-	regs->PSEL.SCL = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.SDA = NRF_PSEL_DISCONNECTED;
 	embac_nrf_i2c_owners[driver->_instance->id] = NULL;
 	embac_nrf_slot_release(driver->_instance->slot, driver);
 	embac_nrf_pin_release(driver->_scl, driver);
@@ -183,22 +201,23 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 	if (status != EMBAC_OK)
 		return status;
 
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIM_Type* regs = driver->_instance->twim;
 	driver->_busy = true;
 	regs->ADDRESS = address;
 	regs->EVENTS_STOPPED = 0u;
 	regs->EVENTS_ERROR = 0u;
 	regs->EVENTS_LASTTX = 0u;
 	regs->EVENTS_LASTRX = 0u;
-	regs->ERRORSRC = 0x7u;
+	regs->ERRORSRC = TWIM_ERRORSRC_OVERRUN_Msk | TWIM_ERRORSRC_ANACK_Msk |
+	                 TWIM_ERRORSRC_DNACK_Msk;
 	if (tx) {
 		regs->DMA.TX.PTR = (uint32_t)(uintptr_t)tx;
 		regs->DMA.TX.MAXCNT = (uint32_t)length;
-		regs->TASKS_DMA_TX_START = 1u;
+		regs->TASKS_DMA.TX.START = 1u;
 	} else {
 		regs->DMA.RX.PTR = (uint32_t)(uintptr_t)rx;
 		regs->DMA.RX.MAXCNT = (uint32_t)length;
-		regs->TASKS_DMA_RX_START = 1u;
+		regs->TASKS_DMA.RX.START = 1u;
 	}
 
 	uint32_t start = embac_time_now_ms();
@@ -208,7 +227,7 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 			regs->ERRORSRC = err;
 			regs->EVENTS_ERROR = 0u;
 			regs->TASKS_STOP = 1u;
-			status = (err & (NRF_TWI_ERROR_ANACK | NRF_TWI_ERROR_DNACK))
+			status = (err & (TWIM_ERRORSRC_ANACK_Msk | TWIM_ERRORSRC_DNACK_Msk))
 			             ? EMBAC_ERROR_NACK
 			             : EMBAC_ERROR_IO;
 			break;
@@ -260,7 +279,7 @@ embac_status_t embac_i2c_target_wait_address(embac_i2c_target_t* driver,
 	embac_status_t status = embac_nrf_timeout_valid(timeout_ms);
 	if (status != EMBAC_OK)
 		return status;
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	uint32_t start = embac_time_now_ms();
 	for (;;) {
 		if (regs->EVENTS_WRITE) {
@@ -299,7 +318,7 @@ embac_status_t embac_i2c_target_receive(embac_i2c_target_t* driver,
 	embac_status_t status = embac_nrf_timeout_valid(timeout_ms);
 	if (status != EMBAC_OK)
 		return status;
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	regs->EVENTS_STOPPED = 0u;
 	regs->DMA.RX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.RX.MAXCNT = (uint32_t)capacity;
@@ -329,7 +348,7 @@ embac_status_t embac_i2c_target_transmit(embac_i2c_target_t* driver,
 	embac_status_t status = embac_nrf_timeout_valid(timeout_ms);
 	if (status != EMBAC_OK)
 		return status;
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	regs->EVENTS_STOPPED = 0u;
 	regs->DMA.TX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.TX.MAXCNT = (uint32_t)length;
@@ -360,7 +379,7 @@ embac_status_t embac_i2c_target_listen(embac_i2c_target_t* driver, uint8_t* rx,
 		embac_nrf_unlock(key);
 		return status;
 	}
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	driver->_rx = rx;
 	driver->_rx_capacity = capacity;
 	driver->_tx = NULL;
@@ -371,8 +390,8 @@ embac_status_t embac_i2c_target_listen(embac_i2c_target_t* driver, uint8_t* rx,
 	driver->_listening = true;
 	regs->DMA.RX.PTR = (uint32_t)(uintptr_t)rx;
 	regs->DMA.RX.MAXCNT = (uint32_t)capacity;
-	regs->INTENSET = NRF_TWI_INTEN_WRITE | NRF_TWI_INTEN_READ |
-	                 NRF_TWI_INTEN_STOPPED | NRF_TWI_INTEN_ERROR;
+	regs->INTENSET = TWIS_INTENSET_WRITE_Msk | TWIS_INTENSET_READ_Msk |
+	                 TWIS_INTENSET_STOPPED_Msk | TWIS_INTENSET_ERROR_Msk;
 	embac_nrf_unlock(key);
 	return EMBAC_OK;
 }
@@ -406,7 +425,7 @@ embac_status_t embac_i2c_target_respond(embac_i2c_target_t* driver,
 	driver->_tx = tx;
 	driver->_tx_length = length;
 	driver->_request_ready = false;
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	regs->DMA.TX.PTR = (uint32_t)(uintptr_t)tx;
 	regs->DMA.TX.MAXCNT = (uint32_t)length;
 	regs->TASKS_PREPARETX = 1u;
@@ -417,7 +436,7 @@ embac_status_t embac_i2c_target_respond(embac_i2c_target_t* driver,
 void embac_i2c_target_on_irq(embac_i2c_target_t* driver) {
 	if (!valid(driver, 2u) || !driver->_listening)
 		return;
-	NRF_TWI_Type* regs = driver->_instance->regs;
+	NRF_TWIS_Type* regs = driver->_instance->twis;
 	uint32_t key = embac_nrf_lock();
 	if (regs->EVENTS_WRITE) {
 		regs->EVENTS_WRITE = 0u;
@@ -436,7 +455,7 @@ void embac_i2c_target_on_irq(embac_i2c_target_t* driver) {
 		uint32_t err = regs->ERRORSRC;
 		regs->ERRORSRC = err;
 		regs->EVENTS_ERROR = 0u;
-		driver->_request_status = (err & NRF_TWI_ERROR_OVERRUN)
+		driver->_request_status = (err & TWIS_ERRORSRC_OVERFLOW_Msk)
 		                              ? EMBAC_ERROR_OVERFLOW
 		                              : EMBAC_ERROR_IO;
 	}

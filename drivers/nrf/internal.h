@@ -14,10 +14,8 @@
 #include <embac/hal/wdt.h>
 #include <limits.h>
 
-#include "nrf54lm20a_regs.h"
-#ifdef EMBAC_HOST_TEST
-#include "fake_nrf_registers.h"
-#else
+#include "chip.h"
+#ifndef EMBAC_HOST_TEST
 #include <cmsis_compiler.h>
 #endif
 
@@ -29,6 +27,12 @@
 #define EMBAC_NRF_SLOT_COUNT 5u
 #define EMBAC_NRF_GPIOTE_CHANNELS 8u
 #define EMBAC_NRF_IRQ_MAX 320u
+#define EMBAC_NRF_PSEL_DISCONNECTED 0xFFFFFFFFUL
+#ifdef NRF_TRUSTZONE_NONSECURE
+#define EMBAC_NRF_GPIOTE20_IRQn GPIOTE20_0_IRQn
+#else
+#define EMBAC_NRF_GPIOTE20_IRQn GPIOTE20_1_IRQn
+#endif
 
 struct embac_clocks_descriptor {
 	uint8_t device;
@@ -40,7 +44,8 @@ struct embac_uart_descriptor {
 	uint8_t port_mask;
 };
 struct embac_i2c_descriptor {
-	NRF_TWI_Type* regs;
+	NRF_TWIM_Type* twim;
+	NRF_TWIS_Type* twis;
 	uint8_t id, slot;
 	uint16_t irq;
 	uint8_t port_mask;
@@ -50,6 +55,8 @@ struct embac_spi_descriptor {
 	uint8_t id, slot;
 	uint16_t irq;
 	uint8_t port_mask;
+	uint32_t core_hz;
+	uint8_t min_divisor;
 };
 struct embac_pwm_descriptor {
 	NRF_PWM_Type* regs;
@@ -73,6 +80,16 @@ typedef struct {
 	NRF_GPIO_Type* regs;
 	uint32_t mask, reserved;
 } embac_nrf_port_t;
+
+static inline uint32_t embac_nrf_pin_cnf(uint32_t dir, uint32_t input,
+                                         uint32_t pull, uint32_t drive0,
+                                         uint32_t drive1) {
+	return ((dir << GPIO_PIN_CNF_DIR_Pos) & GPIO_PIN_CNF_DIR_Msk) |
+	       ((input << GPIO_PIN_CNF_INPUT_Pos) & GPIO_PIN_CNF_INPUT_Msk) |
+	       ((pull << GPIO_PIN_CNF_PULL_Pos) & GPIO_PIN_CNF_PULL_Msk) |
+	       ((drive0 << GPIO_PIN_CNF_DRIVE0_Pos) & GPIO_PIN_CNF_DRIVE0_Msk) |
+	       ((drive1 << GPIO_PIN_CNF_DRIVE1_Pos) & GPIO_PIN_CNF_DRIVE1_Msk);
+}
 
 extern const embac_nrf_port_t embac_nrf_ports[EMBAC_NRF_PORT_COUNT];
 extern const embac_pin_t embac_nrf_lfxo_pins[2];

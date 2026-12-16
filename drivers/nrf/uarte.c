@@ -119,50 +119,54 @@ embac_status_t embac_uart_build(const embac_uart_config_t* config,
 	}
 
 	NRF_UARTE_Type* regs = config->instance->regs;
-	regs->ENABLE = NRF_UARTE_ENABLE_Disabled;
+	regs->ENABLE = UARTE_ENABLE_ENABLE_Disabled;
 	regs->INTENCLR = 0xffffffffu;
 	regs->ERRORSRC = 0xfu;
 	regs->PSEL.TXD = config->tx_pin != EMBAC_PIN_NONE
 	                     ? embac_nrf_pin_psel(config->tx_pin)
-	                     : NRF_PSEL_DISCONNECTED;
+	                     : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.RXD = config->rx_pin != EMBAC_PIN_NONE
 	                     ? embac_nrf_pin_psel(config->rx_pin)
-	                     : NRF_PSEL_DISCONNECTED;
+	                     : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.RTS = need_rts ? embac_nrf_pin_psel(config->rts_pin)
-	                          : NRF_PSEL_DISCONNECTED;
+	                          : EMBAC_NRF_PSEL_DISCONNECTED;
 	regs->PSEL.CTS = need_cts ? embac_nrf_pin_psel(config->cts_pin)
-	                          : NRF_PSEL_DISCONNECTED;
+	                          : EMBAC_NRF_PSEL_DISCONNECTED;
+	uint32_t out_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Output, GPIO_PIN_CNF_INPUT_Disconnect,
+	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_S0,
+	    GPIO_PIN_CNF_DRIVE1_S1);
+	uint32_t in_cnf = embac_nrf_pin_cnf(
+	    GPIO_PIN_CNF_DIR_Input, GPIO_PIN_CNF_INPUT_Connect,
+	    GPIO_PIN_CNF_PULL_Disabled, GPIO_PIN_CNF_DRIVE0_S0,
+	    GPIO_PIN_CNF_DRIVE1_S1);
 	if (config->tx_pin != EMBAC_PIN_NONE) {
 		embac_nrf_pin_write(config->tx_pin, true);
-		embac_nrf_pin_config(config->tx_pin,
-		                     NRF_GPIO_CNF_DIR_Output |
-		                         NRF_GPIO_CNF_INPUT_Disconnect);
+		embac_nrf_pin_config(config->tx_pin, out_cnf);
 	}
 	if (config->rx_pin != EMBAC_PIN_NONE)
-		embac_nrf_pin_config(config->rx_pin, NRF_GPIO_CNF_DIR_Input |
-		                                         NRF_GPIO_CNF_INPUT_Connect);
+		embac_nrf_pin_config(config->rx_pin, in_cnf);
 	if (need_rts) {
 		embac_nrf_pin_write(config->rts_pin, true);
-		embac_nrf_pin_config(config->rts_pin,
-		                     NRF_GPIO_CNF_DIR_Output |
-		                         NRF_GPIO_CNF_INPUT_Disconnect);
+		embac_nrf_pin_config(config->rts_pin, out_cnf);
 	}
 	if (need_cts)
-		embac_nrf_pin_config(config->cts_pin, NRF_GPIO_CNF_DIR_Input |
-		                                          NRF_GPIO_CNF_INPUT_Connect);
+		embac_nrf_pin_config(config->cts_pin, in_cnf);
 
-	uint32_t ucfg = 0u;
+	uint32_t ucfg =
+	    (UARTE_CONFIG_FRAMESIZE_8bit << UARTE_CONFIG_FRAMESIZE_Pos);
 	if (need_rts || need_cts)
-		ucfg |= NRF_UARTE_CONFIG_HWFC;
+		ucfg |= UARTE_CONFIG_HWFC_Msk;
 	if (config->parity == EMBAC_UART_PARITY_EVEN)
-		ucfg |= NRF_UARTE_CONFIG_PARITY_EVEN;
+		ucfg |= (UARTE_CONFIG_PARITY_Included << UARTE_CONFIG_PARITY_Pos);
 	else if (config->parity == EMBAC_UART_PARITY_ODD)
-		ucfg |= NRF_UARTE_CONFIG_PARITY_ODD;
+		ucfg |= (UARTE_CONFIG_PARITY_Included << UARTE_CONFIG_PARITY_Pos) |
+		        (UARTE_CONFIG_PARITYTYPE_Odd << UARTE_CONFIG_PARITYTYPE_Pos);
 	if (config->stop_bits == EMBAC_UART_STOP_BITS_2)
-		ucfg |= NRF_UARTE_CONFIG_STOP_2;
+		ucfg |= (UARTE_CONFIG_STOP_Two << UARTE_CONFIG_STOP_Pos);
 	regs->BAUDRATE = br;
 	regs->CONFIG = ucfg;
-	regs->ENABLE = NRF_UARTE_ENABLE_Enabled;
+	regs->ENABLE = UARTE_ENABLE_ENABLE_Enabled;
 
 	*uart = (embac_uart_t){._self = uart,
 	                       ._instance = config->instance,
@@ -207,20 +211,20 @@ embac_status_t embac_uart_write_blocking(embac_uart_t* uart,
 		return EMBAC_OK;
 
 	NRF_UARTE_Type* regs = uart->_instance->regs;
-	if (regs->PSEL.TXD == NRF_PSEL_DISCONNECTED)
+	if (regs->PSEL.TXD == EMBAC_NRF_PSEL_DISCONNECTED)
 		return EMBAC_ERROR_UNSUPPORTED;
 	uart->_tx_active = true;
-	regs->EVENTS_DMA_TX_END = 0u;
+	regs->EVENTS_DMA.TX.END = 0u;
 	regs->EVENTS_TXSTOPPED = 0u;
 	regs->DMA.TX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.TX.MAXCNT = (uint32_t)length;
-	regs->TASKS_DMA_TX_START = 1u;
+	regs->TASKS_DMA.TX.START = 1u;
 
 	uint32_t start = embac_time_now_ms();
-	status = embac_nrf_wait_nonzero(&regs->EVENTS_DMA_TX_END, start,
+	status = embac_nrf_wait_nonzero(&regs->EVENTS_DMA.TX.END, start,
 	                                timeout_ms);
 	if (status != EMBAC_OK) {
-		regs->TASKS_DMA_TX_STOP = 1u;
+		regs->TASKS_DMA.TX.STOP = 1u;
 		(void)embac_nrf_wait_nonzero(&regs->EVENTS_TXSTOPPED,
 		                             embac_time_now_ms(), 10u);
 	}
@@ -251,16 +255,16 @@ embac_status_t embac_uart_read_blocking(embac_uart_t* uart, uint8_t* data,
 		return EMBAC_OK;
 
 	NRF_UARTE_Type* regs = uart->_instance->regs;
-	if (regs->PSEL.RXD == NRF_PSEL_DISCONNECTED)
+	if (regs->PSEL.RXD == EMBAC_NRF_PSEL_DISCONNECTED)
 		return EMBAC_ERROR_UNSUPPORTED;
 	uart->_rx_active = true;
-	regs->EVENTS_DMA_RX_END = 0u;
+	regs->EVENTS_DMA.RX.END = 0u;
 	regs->EVENTS_ERROR = 0u;
 	regs->EVENTS_RXTO = 0u;
 	regs->ERRORSRC = 0xfu;
 	regs->DMA.RX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.RX.MAXCNT = (uint32_t)length;
-	regs->TASKS_DMA_RX_START = 1u;
+	regs->TASKS_DMA.RX.START = 1u;
 
 	uint32_t start = embac_time_now_ms();
 	for (;;) {
@@ -268,17 +272,17 @@ embac_status_t embac_uart_read_blocking(embac_uart_t* uart, uint8_t* data,
 			uint32_t err = regs->ERRORSRC;
 			regs->ERRORSRC = err;
 			regs->EVENTS_ERROR = 0u;
-			regs->TASKS_DMA_RX_STOP = 1u;
-			status = (err & NRF_UARTE_ERROR_OVERRUN) ? EMBAC_ERROR_OVERFLOW
-			                                         : EMBAC_ERROR_IO;
+			regs->TASKS_DMA.RX.STOP = 1u;
+			status = (err & UARTE_ERRORSRC_OVERRUN_Msk) ? EMBAC_ERROR_OVERFLOW
+			                                            : EMBAC_ERROR_IO;
 			break;
 		}
-		if (regs->EVENTS_DMA_RX_END) {
+		if (regs->EVENTS_DMA.RX.END) {
 			status = EMBAC_OK;
 			break;
 		}
 		if (embac_nrf_expired(start, timeout_ms)) {
-			regs->TASKS_DMA_RX_STOP = 1u;
+			regs->TASKS_DMA.RX.STOP = 1u;
 			status = EMBAC_ERROR_TIMEOUT;
 			break;
 		}
@@ -302,7 +306,7 @@ embac_status_t embac_uart_write_async(embac_uart_t* uart, const uint8_t* data,
 	    !embac_device_dma_memory(data, length) || length > 65535u)
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	NRF_UARTE_Type* regs = uart->_instance->regs;
-	if (regs->PSEL.TXD == NRF_PSEL_DISCONNECTED)
+	if (regs->PSEL.TXD == EMBAC_NRF_PSEL_DISCONNECTED)
 		return EMBAC_ERROR_UNSUPPORTED;
 	uint32_t key = embac_nrf_lock();
 	if (uart->_tx_active || uart->_aborting || uart->_callback_depth) {
@@ -315,11 +319,11 @@ embac_status_t embac_uart_write_async(embac_uart_t* uart, const uint8_t* data,
 	uart->_tx_complete = complete;
 	uart->_tx_user = user;
 	uart->_tx_active = true;
-	regs->EVENTS_DMA_TX_END = 0u;
+	regs->EVENTS_DMA.TX.END = 0u;
 	regs->DMA.TX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.TX.MAXCNT = (uint32_t)length;
-	regs->INTENSET = NRF_UARTE_INTEN_ENDTX;
-	regs->TASKS_DMA_TX_START = 1u;
+	regs->INTENSET = UARTE_INTENSET_DMATXEND_Msk;
+	regs->TASKS_DMA.TX.START = 1u;
 	embac_nrf_unlock(key);
 	return EMBAC_OK;
 }
@@ -336,7 +340,7 @@ embac_status_t embac_uart_read_async(embac_uart_t* uart, uint8_t* data,
 	    !embac_device_dma_memory(data, length) || length > 65535u)
 		return EMBAC_ERROR_INVALID_CONFIGURATION;
 	NRF_UARTE_Type* regs = uart->_instance->regs;
-	if (regs->PSEL.RXD == NRF_PSEL_DISCONNECTED)
+	if (regs->PSEL.RXD == EMBAC_NRF_PSEL_DISCONNECTED)
 		return EMBAC_ERROR_UNSUPPORTED;
 	uint32_t key = embac_nrf_lock();
 	if (uart->_rx_active || uart->_aborting || uart->_callback_depth) {
@@ -349,13 +353,13 @@ embac_status_t embac_uart_read_async(embac_uart_t* uart, uint8_t* data,
 	uart->_rx_complete = complete;
 	uart->_rx_user = user;
 	uart->_rx_active = true;
-	regs->EVENTS_DMA_RX_END = 0u;
+	regs->EVENTS_DMA.RX.END = 0u;
 	regs->EVENTS_ERROR = 0u;
 	regs->ERRORSRC = 0xfu;
 	regs->DMA.RX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.RX.MAXCNT = (uint32_t)length;
-	regs->INTENSET = NRF_UARTE_INTEN_ENDRX | NRF_UARTE_INTEN_ERROR;
-	regs->TASKS_DMA_RX_START = 1u;
+	regs->INTENSET = UARTE_INTENSET_DMARXEND_Msk | UARTE_INTENSET_ERROR_Msk;
+	regs->TASKS_DMA.RX.START = 1u;
 	embac_nrf_unlock(key);
 	return EMBAC_OK;
 }
@@ -371,16 +375,16 @@ embac_status_t embac_uart_abort(embac_uart_t* uart, uint32_t timeout_ms) {
 	NRF_UARTE_Type* regs = uart->_instance->regs;
 	uint32_t key = embac_nrf_lock();
 	uart->_aborting = true;
-	regs->INTENCLR = NRF_UARTE_INTEN_ENDTX | NRF_UARTE_INTEN_ENDRX |
-	                 NRF_UARTE_INTEN_ERROR;
+	regs->INTENCLR = UARTE_INTENCLR_DMATXEND_Msk |
+	                 UARTE_INTENCLR_DMARXEND_Msk | UARTE_INTENCLR_ERROR_Msk;
 	bool had_tx = uart->_tx_active, had_rx = uart->_rx_active;
 	embac_uart_completion_fn tx_cb = uart->_tx_complete,
 	                         rx_cb = uart->_rx_complete;
 	void *tx_user = uart->_tx_user, *rx_user = uart->_rx_user;
 	if (had_tx)
-		regs->TASKS_DMA_TX_STOP = 1u;
+		regs->TASKS_DMA.TX.STOP = 1u;
 	if (had_rx)
-		regs->TASKS_DMA_RX_STOP = 1u;
+		regs->TASKS_DMA.RX.STOP = 1u;
 	size_t tx_done = had_tx ? regs->DMA.TX.AMOUNT : 0u;
 	size_t rx_done = had_rx ? regs->DMA.RX.AMOUNT : 0u;
 	uart->_tx_active = false;
@@ -410,26 +414,26 @@ void embac_uart_on_irq(embac_uart_t* uart) {
 	size_t tx_done = 0u, rx_done = 0u;
 	embac_status_t rx_status = EMBAC_OK;
 
-	if (uart->_tx_active && regs->EVENTS_DMA_TX_END) {
-		regs->EVENTS_DMA_TX_END = 0u;
-		regs->INTENCLR = NRF_UARTE_INTEN_ENDTX;
+	if (uart->_tx_active && regs->EVENTS_DMA.TX.END) {
+		regs->EVENTS_DMA.TX.END = 0u;
+		regs->INTENCLR = UARTE_INTENCLR_DMATXEND_Msk;
 		tx_done = regs->DMA.TX.AMOUNT;
 		tx_cb = uart->_tx_complete;
 		tx_user = uart->_tx_user;
 		uart->_tx_active = false;
 		uart->_tx_complete = NULL;
 	}
-	if (uart->_rx_active && (regs->EVENTS_ERROR || regs->EVENTS_DMA_RX_END)) {
+	if (uart->_rx_active && (regs->EVENTS_ERROR || regs->EVENTS_DMA.RX.END)) {
 		uint32_t err = regs->ERRORSRC;
 		if (regs->EVENTS_ERROR) {
 			regs->ERRORSRC = err;
 			regs->EVENTS_ERROR = 0u;
-			regs->TASKS_DMA_RX_STOP = 1u;
-			rx_status = (err & NRF_UARTE_ERROR_OVERRUN) ? EMBAC_ERROR_OVERFLOW
+			regs->TASKS_DMA.RX.STOP = 1u;
+			rx_status = (err & UARTE_ERRORSRC_OVERRUN_Msk) ? EMBAC_ERROR_OVERFLOW
 			                                            : EMBAC_ERROR_IO;
 		}
-		regs->EVENTS_DMA_RX_END = 0u;
-		regs->INTENCLR = NRF_UARTE_INTEN_ENDRX | NRF_UARTE_INTEN_ERROR;
+		regs->EVENTS_DMA.RX.END = 0u;
+		regs->INTENCLR = UARTE_INTENCLR_DMARXEND_Msk | UARTE_INTENCLR_ERROR_Msk;
 		rx_done = regs->DMA.RX.AMOUNT;
 		rx_cb = uart->_rx_complete;
 		rx_user = uart->_rx_user;
@@ -463,11 +467,11 @@ embac_status_t embac_uart_deinit(embac_uart_t* uart) {
 	}
 	NRF_UARTE_Type* regs = uart->_instance->regs;
 	regs->INTENCLR = 0xffffffffu;
-	regs->ENABLE = NRF_UARTE_ENABLE_Disabled;
-	regs->PSEL.TXD = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.RXD = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.RTS = NRF_PSEL_DISCONNECTED;
-	regs->PSEL.CTS = NRF_PSEL_DISCONNECTED;
+	regs->ENABLE = UARTE_ENABLE_ENABLE_Disabled;
+	regs->PSEL.TXD = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.RXD = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.RTS = EMBAC_NRF_PSEL_DISCONNECTED;
+	regs->PSEL.CTS = EMBAC_NRF_PSEL_DISCONNECTED;
 	if (uart->_mode != EMBAC_UART_MODE_BLOCKING)
 		embac_nrf_irq_release(uart->_instance->irq);
 	embac_nrf_uart_owners[uart->_instance->id] = NULL;
