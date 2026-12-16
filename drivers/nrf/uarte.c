@@ -320,6 +320,7 @@ embac_status_t embac_uart_write_async(embac_uart_t* uart, const uint8_t* data,
 	uart->_tx_user = user;
 	uart->_tx_active = true;
 	regs->EVENTS_DMA.TX.END = 0u;
+	(void)regs->EVENTS_DMA.TX.END;
 	regs->DMA.TX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.TX.MAXCNT = (uint32_t)length;
 	regs->INTENSET = UARTE_INTENSET_DMATXEND_Msk;
@@ -355,6 +356,7 @@ embac_status_t embac_uart_read_async(embac_uart_t* uart, uint8_t* data,
 	uart->_rx_active = true;
 	regs->EVENTS_DMA.RX.END = 0u;
 	regs->EVENTS_ERROR = 0u;
+	(void)regs->EVENTS_DMA.RX.END;
 	regs->ERRORSRC = 0xfu;
 	regs->DMA.RX.PTR = (uint32_t)(uintptr_t)data;
 	regs->DMA.RX.MAXCNT = (uint32_t)length;
@@ -381,12 +383,41 @@ embac_status_t embac_uart_abort(embac_uart_t* uart, uint32_t timeout_ms) {
 	embac_uart_completion_fn tx_cb = uart->_tx_complete,
 	                         rx_cb = uart->_rx_complete;
 	void *tx_user = uart->_tx_user, *rx_user = uart->_rx_user;
-	if (had_tx)
+	if (had_tx) {
+		regs->EVENTS_TXSTOPPED = 0u;
+		(void)regs->EVENTS_TXSTOPPED;
 		regs->TASKS_DMA.TX.STOP = 1u;
-	if (had_rx)
+	}
+	if (had_rx) {
+		regs->EVENTS_RXTO = 0u;
+		(void)regs->EVENTS_RXTO;
 		regs->TASKS_DMA.RX.STOP = 1u;
+	}
+	embac_nrf_unlock(key);
+
+#ifndef EMBAC_HOST_TEST
+	uint32_t start = embac_time_now_ms();
+	if (had_tx)
+		(void)embac_nrf_wait_nonzero(&regs->EVENTS_TXSTOPPED, start,
+		                             timeout_ms);
+	if (had_rx) {
+		if (embac_nrf_wait_nonzero(&regs->EVENTS_RXTO, start, timeout_ms) ==
+		    EMBAC_OK) {
+			regs->EVENTS_DMA.RX.END = 0u;
+			(void)regs->EVENTS_DMA.RX.END;
+			regs->TASKS_FLUSHRX = 1u;
+			(void)embac_nrf_wait_nonzero(&regs->EVENTS_DMA.RX.END, start,
+			                             timeout_ms);
+		}
+	}
+#endif
+
+	key = embac_nrf_lock();
 	size_t tx_done = had_tx ? regs->DMA.TX.AMOUNT : 0u;
 	size_t rx_done = had_rx ? regs->DMA.RX.AMOUNT : 0u;
+	regs->EVENTS_DMA.TX.END = 0u;
+	regs->EVENTS_DMA.RX.END = 0u;
+	(void)regs->EVENTS_DMA.RX.END;
 	uart->_tx_active = false;
 	uart->_rx_active = false;
 	uart->_tx_complete = NULL;
@@ -416,6 +447,7 @@ void embac_uart_on_irq(embac_uart_t* uart) {
 
 	if (uart->_tx_active && regs->EVENTS_DMA.TX.END) {
 		regs->EVENTS_DMA.TX.END = 0u;
+		(void)regs->EVENTS_DMA.TX.END;
 		regs->INTENCLR = UARTE_INTENCLR_DMATXEND_Msk;
 		tx_done = regs->DMA.TX.AMOUNT;
 		tx_cb = uart->_tx_complete;
@@ -428,11 +460,14 @@ void embac_uart_on_irq(embac_uart_t* uart) {
 		if (regs->EVENTS_ERROR) {
 			regs->ERRORSRC = err;
 			regs->EVENTS_ERROR = 0u;
+			(void)regs->EVENTS_ERROR;
 			regs->TASKS_DMA.RX.STOP = 1u;
-			rx_status = (err & UARTE_ERRORSRC_OVERRUN_Msk) ? EMBAC_ERROR_OVERFLOW
-			                                            : EMBAC_ERROR_IO;
+			rx_status = (err & UARTE_ERRORSRC_OVERRUN_Msk)
+			                ? EMBAC_ERROR_OVERFLOW
+			                : EMBAC_ERROR_IO;
 		}
 		regs->EVENTS_DMA.RX.END = 0u;
+		(void)regs->EVENTS_DMA.RX.END;
 		regs->INTENCLR = UARTE_INTENCLR_DMARXEND_Msk | UARTE_INTENCLR_ERROR_Msk;
 		rx_done = regs->DMA.RX.AMOUNT;
 		rx_cb = uart->_rx_complete;

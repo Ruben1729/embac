@@ -208,6 +208,7 @@ static embac_status_t twim_transfer(embac_i2c_controller_t* driver,
 	regs->EVENTS_ERROR = 0u;
 	regs->EVENTS_LASTTX = 0u;
 	regs->EVENTS_LASTRX = 0u;
+	(void)regs->EVENTS_STOPPED;
 	regs->ERRORSRC = TWIM_ERRORSRC_OVERRUN_Msk | TWIM_ERRORSRC_ANACK_Msk |
 	                 TWIM_ERRORSRC_DNACK_Msk;
 	regs->SHORTS =
@@ -441,13 +442,16 @@ void embac_i2c_target_on_irq(embac_i2c_target_t* driver) {
 	uint32_t key = embac_nrf_lock();
 	if (regs->EVENTS_WRITE) {
 		regs->EVENTS_WRITE = 0u;
+		(void)regs->EVENTS_WRITE;
 		regs->DMA.RX.PTR = (uint32_t)(uintptr_t)driver->_rx;
 		regs->DMA.RX.MAXCNT = (uint32_t)driver->_rx_capacity;
 		regs->TASKS_PREPARERX = 1u;
 		driver->_receiving = true;
+		driver->_request_status = EMBAC_OK;
 	}
 	if (regs->EVENTS_READ) {
 		regs->EVENTS_READ = 0u;
+		(void)regs->EVENTS_READ;
 		regs->DMA.TX.PTR = (uint32_t)(uintptr_t)driver->_tx;
 		regs->DMA.TX.MAXCNT = (uint32_t)driver->_tx_length;
 		regs->TASKS_PREPARETX = 1u;
@@ -456,12 +460,14 @@ void embac_i2c_target_on_irq(embac_i2c_target_t* driver) {
 		uint32_t err = regs->ERRORSRC;
 		regs->ERRORSRC = err;
 		regs->EVENTS_ERROR = 0u;
+		(void)regs->EVENTS_ERROR;
 		driver->_request_status = (err & TWIS_ERRORSRC_OVERFLOW_Msk)
 		                              ? EMBAC_ERROR_OVERFLOW
 		                              : EMBAC_ERROR_IO;
 	}
 	if (regs->EVENTS_STOPPED) {
 		regs->EVENTS_STOPPED = 0u;
+		(void)regs->EVENTS_STOPPED;
 		if (driver->_receiving) {
 			driver->_rx_length = regs->DMA.RX.AMOUNT;
 			driver->_receiving = false;

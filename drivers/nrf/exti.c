@@ -133,6 +133,7 @@ void embac_exti_on_irq(void) {
 	for (unsigned ch = 0; ch < EMBAC_NRF_GPIOTE_CHANNELS; ++ch) {
 		if (NRF_GPIOTE20->EVENTS_IN[ch] && embac_nrf_exti_owners[ch]) {
 			NRF_GPIOTE20->EVENTS_IN[ch] = 0u;
+			(void)NRF_GPIOTE20->EVENTS_IN[ch];
 			++embac_nrf_exti_owners[ch]->_events;
 		}
 	}
