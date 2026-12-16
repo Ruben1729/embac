@@ -202,8 +202,12 @@ int main(void) {
 
 	/* Basic Cortex-M exception frame (exc_return bit 4 set = 8-word frame) */
 	embac_panic_test_scb = (embac_panic_test_scb_t){
-	    .ipsr = 3u, .cfsr = (1u << 15u) | (1u << 9u), .hfsr = 0x40000000u,
-	    .bfar = 0xdeadbeefu};
+	    .ipsr = 3u,
+	    .cfsr = (1u << 15u) | (1u << 9u),
+	    .hfsr = 0x40000000u,
+	    .bfar = 0xdeadbeefu,
+	    .sfsr = (1u << 6u) | 1u,
+	    .sfar = 0x50001000u};
 	embac_panic_exception((uintptr_t)&fake_stack[0], 0xfffffff9u);
 	assert(embac_panic_valid());
 	assert(panic_hook_calls == 1u && panic_reset_calls == 1u);
@@ -211,7 +215,9 @@ int main(void) {
 	       last_panic_pc == 0x08004560u);
 	assert(embac_panic_record()->frame_valid == 1u &&
 	       embac_panic_record()->bfar == 0xdeadbeefu &&
-	       embac_panic_record()->mmfar == 0u);
+	       embac_panic_record()->mmfar == 0u &&
+	       embac_panic_record()->sfsr == ((1u << 6u) | 1u) &&
+	       embac_panic_record()->sfar == 0x50001000u);
 
 	/* Paginated warm-reset readout matches the committed record */
 	uint32_t page0[EMBAC_PANIC_PAGE_WORDS] = {0};

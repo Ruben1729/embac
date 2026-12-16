@@ -10,7 +10,7 @@
 #define EMBAC_PANIC_MAGIC 0x454D504Eu /* 'EMPN' */
 #define EMBAC_PANIC_VERSION 1u
 #define EMBAC_PANIC_TRACE_DEPTH 8u
-#define EMBAC_PANIC_PAGE_COUNT 6u
+#define EMBAC_PANIC_PAGE_COUNT 7u
 #define EMBAC_PANIC_PAGE_WORDS 4u
 
 typedef enum {
@@ -26,6 +26,7 @@ typedef struct {
 	uint32_t exception, exc_return, frame_sp, frame_valid;
 	uint32_t pc, lr, xpsr;
 	uint32_t cfsr, hfsr, mmfar, bfar;
+	uint32_t sfsr, sfar, _reserved[2];
 	uint32_t trace_count, trace[EMBAC_PANIC_TRACE_DEPTH];
 } embac_panic_record_t;
 
@@ -75,7 +76,7 @@ void embac_panic_fault_handler(void);
 
 #ifdef EMBAC_HOST_TEST
 typedef struct {
-	uint32_t ipsr, cfsr, hfsr, mmfar, bfar;
+	uint32_t ipsr, cfsr, hfsr, mmfar, bfar, sfsr, sfar;
 } embac_panic_test_scb_t;
 extern embac_panic_test_scb_t embac_panic_test_scb;
 #endif
