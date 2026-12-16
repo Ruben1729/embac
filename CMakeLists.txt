@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(embac VERSION 0.2.0 LANGUAGES C)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(quality_root "${CMAKE_CURRENT_SOURCE_DIR}")
-  set(quality_trees devices drivers examples hal tests)
+  set(quality_trees devices drivers examples hal runtime services tests)
   include(cmake/Quality.cmake)
 endif()
 set(CMAKE_C_STANDARD 11)
@@ -51,12 +51,15 @@ if(EMBAC_DEVICE_FAMILY STREQUAL "stm32")
   set(EMBAC_DRIVER_SOURCES
     drivers/stm32/platform.c drivers/stm32/gpio_v2.c drivers/stm32/rcc.c
     drivers/stm32/dma_channel.c drivers/stm32/usart_v4.c drivers/stm32/i2c_v2.c
-    drivers/stm32/analog_g4.c drivers/stm32/exti.c drivers/stm32/interrupts.c)
+    drivers/stm32/analog_g4.c drivers/stm32/exti.c drivers/stm32/interrupts.c
+    drivers/stm32/ext_peripherals.c)
   set(EMBAC_DRIVER_DIR drivers/stm32)
 elseif(EMBAC_DEVICE_FAMILY STREQUAL "nrf")
   set(EMBAC_DRIVER_SOURCES
     drivers/nrf/platform.c drivers/nrf/clocks.c drivers/nrf/gpio.c
     drivers/nrf/exti.c drivers/nrf/uarte.c drivers/nrf/twi.c
+    drivers/nrf/spim.c drivers/nrf/pwm.c drivers/nrf/saadc.c
+    drivers/nrf/wdt.c drivers/nrf/flash.c
     drivers/nrf/unsupported.c drivers/nrf/interrupts.c)
   set(EMBAC_DRIVER_DIR drivers/nrf)
 else()
@@ -132,24 +135,48 @@ endif()
 if(EMBAC_BUILD_LINKCHECK AND EMBAC_BUILD_EXAMPLES AND NOT EMBAC_HOST_TEST)
   add_executable(embac_linkcheck tests/linkcheck.c $<TARGET_OBJECTS:embac_examples>)
   set_target_properties(embac_linkcheck PROPERTIES SUFFIX ".elf")
-  target_link_libraries(embac_linkcheck PRIVATE embac gcc)
+  target_link_libraries(embac_linkcheck PRIVATE embac embac_runtime embac_services gcc)
   target_compile_options(embac_linkcheck PRIVATE -fno-builtin)
   target_link_options(embac_linkcheck PRIVATE -nostdlib -nostartfiles
     "-T${CMAKE_CURRENT_SOURCE_DIR}/tests/linkcheck.ld" -Wl,--fatal-warnings)
   set_property(TARGET embac_linkcheck APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/linkcheck.ld")
 endif()
 
+add_library(embac_runtime STATIC
+  runtime/loop.c runtime/timer.c runtime/pm.c runtime/log.c)
+add_library(embac::runtime ALIAS embac_runtime)
+target_link_libraries(embac_runtime PUBLIC embac)
+target_compile_options(embac_runtime PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
+add_library(embac_services STATIC
+  services/kv.c services/shell.c)
+add_library(embac::services ALIAS embac_services)
+target_link_libraries(embac_services PUBLIC embac embac_runtime)
+target_compile_options(embac_services PRIVATE -Wall -Wextra -Werror -Wpedantic)
+
 if(EMBAC_BUILD_EXAMPLES)
   file(GLOB_RECURSE EMBAC_EXAMPLE_SOURCES CONFIGURE_DEPENDS "examples/*.c")
-  list(FILTER EMBAC_EXAMPLE_SOURCES EXCLUDE REGEX "examples/bluetooth/.*")
+  list(FILTER EMBAC_EXAMPLE_SOURCES EXCLUDE REGEX "examples/(bluetooth|nrf54lm20_bringup)/.*")
   add_library(embac_examples OBJECT ${EMBAC_EXAMPLE_SOURCES})
-  target_link_libraries(embac_examples PRIVATE embac)
+  target_link_libraries(embac_examples PRIVATE embac embac_runtime embac_services)
   target_compile_options(embac_examples PRIVATE -Wall -Wextra -Werror -Wpedantic)
   if(EMBAC_BUILD_BLUETOOTH)
     file(GLOB_RECURSE EMBAC_BT_EXAMPLE_SOURCES CONFIGURE_DEPENDS "examples/bluetooth/*.c")
     add_library(embac_bluetooth_examples OBJECT ${EMBAC_BT_EXAMPLE_SOURCES})
     target_link_libraries(embac_bluetooth_examples PRIVATE embac_bluetooth)
     target_compile_options(embac_bluetooth_examples PRIVATE -Wall -Wextra -Werror -Wpedantic)
+  endif()
+  if(EMBAC_DEVICE STREQUAL "nrf54lm20a" AND NOT EMBAC_HOST_TEST)
+    add_executable(embac_nrf54lm20_bringup
+      devices/nrf54lm20a/startup_nrf54lm20a.c
+      examples/nrf54lm20_bringup/main.c)
+    set_target_properties(embac_nrf54lm20_bringup PROPERTIES SUFFIX ".elf")
+    target_link_libraries(embac_nrf54lm20_bringup PRIVATE embac embac_runtime embac_services gcc)
+    target_compile_options(embac_nrf54lm20_bringup PRIVATE -Wall -Wextra -Werror -Wpedantic)
+    target_link_options(embac_nrf54lm20_bringup PRIVATE -nostdlib -nostartfiles
+      "-T${CMAKE_CURRENT_SOURCE_DIR}/devices/nrf54lm20a/nrf54lm20a.ld" -Wl,--gc-sections)
+    set_property(TARGET embac_nrf54lm20_bringup APPEND PROPERTY LINK_DEPENDS
+      "${CMAKE_CURRENT_SOURCE_DIR}/devices/nrf54lm20a/nrf54lm20a.ld")
   endif()
 endif()
 
@@ -174,6 +201,11 @@ if(EMBAC_HOST_TEST)
     target_link_libraries(embac_register_tests PRIVATE embac embac_cmsis)
     target_compile_options(embac_register_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
     add_test(NAME ${EMBAC_DEVICE}_registers COMMAND embac_register_tests)
+    add_executable(embac_runtime_tests tests/test_runtime_services.c tests/support/fake_nrf_registers.c)
+    target_include_directories(embac_runtime_tests BEFORE PRIVATE tests/support drivers/nrf)
+    target_link_libraries(embac_runtime_tests PRIVATE embac embac_runtime embac_services embac_cmsis)
+    target_compile_options(embac_runtime_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
+    add_test(NAME ${EMBAC_DEVICE}_runtime_services COMMAND embac_runtime_tests)
     if(EMBAC_BUILD_BLUETOOTH)
       add_executable(embac_bluetooth_tests tests/test_nrf_bluetooth.c tests/support/fake_nrf_registers.c tests/support/fake_nrf_bt_transport.c)
       target_include_directories(embac_bluetooth_tests BEFORE PRIVATE tests/support drivers/nrf)
