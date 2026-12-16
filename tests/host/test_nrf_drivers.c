@@ -165,7 +165,7 @@ int main(void) {
 	embac_uart_with_mode(&ucfg, EMBAC_UART_MODE_BLOCKING);
 	assert(embac_uart_build(&ucfg, &uart) == EMBAC_OK);
 
-	/* Shared slot 1 conflict: TWIM20 cannot be built while UARTE20 is live */
+	/* Shared slot 1 conflict: TWIM20 and SPIM20 cannot be built while UARTE20 is live */
 	embac_i2c_controller_t conflict_i2c = {0};
 	embac_i2c_controller_config_t c_i2c =
 	    embac_i2c_controller_config(EMBAC_TWIM20);
@@ -175,9 +175,26 @@ int main(void) {
 	assert(embac_i2c_controller_build(&c_i2c, &conflict_i2c) ==
 	       EMBAC_ERROR_RESOURCE_BUSY);
 
+	embac_spi_controller_t conflict_spi = {0};
+	embac_spi_controller_config_t c_spi =
+	    embac_spi_controller_config(EMBAC_SPIM20);
+	embac_spi_controller_with_clocks(&c_spi, &clocks);
+	embac_spi_controller_with_sck_pin(&c_spi, EMBAC_PIN_P1_10);
+	embac_spi_controller_with_mosi_pin(&c_spi, EMBAC_PIN_P1_11);
+	assert(embac_spi_controller_build(&c_spi, &conflict_spi) ==
+	       EMBAC_ERROR_RESOURCE_BUSY);
+
+	/* Clocks cannot be dismantled while peripherals borrow them */
+	assert(embac_clocks_deinit(&clocks) == EMBAC_ERROR_RESOURCE_BUSY);
+
+	/* EasyDMA rejects non-RAM / low-address buffers */
+	size_t written = 0u, received = 0u;
+	assert(embac_uart_write_blocking(&uart, (const uint8_t*)0x100u, 4u,
+	                                 &written, 10u) ==
+	       EMBAC_ERROR_INVALID_CONFIGURATION);
+
 	uint8_t tx_buf[4] = {'e', 'm', 'b', 'a'};
 	uint8_t rx_buf[4] = {0};
-	size_t written = 0u, received = 0u;
 	embac_nrf_test_poll_hook = uarte20_tx_complete_poll;
 	assert(embac_uart_write_blocking(&uart, tx_buf, sizeof(tx_buf), &written,
 	                                 10u) == EMBAC_OK);
@@ -187,7 +204,7 @@ int main(void) {
 	assert(received == 4u);
 	assert(embac_uart_deinit(&uart) == EMBAC_OK);
 
-	/* UARTE20 async IRQ mode + abort */
+	/* UARTE20 async IRQ mode + RX overrun error + abort */
 	embac_uart_with_mode(&ucfg, EMBAC_UART_MODE_INTERRUPT);
 	assert(embac_uart_build(&ucfg, &uart) == EMBAC_OK);
 	assert(embac_uart_write_async(&uart, tx_buf, 4u, on_tx, NULL) == EMBAC_OK);
@@ -197,8 +214,13 @@ int main(void) {
 	embac_device_on_irq(NRF54LM20_SERIAL20_IRQn);
 	assert(async_tx_calls == 1u && last_tx_status == EMBAC_OK &&
 	       last_tx_len == 4u);
+	NRF_UARTE20->ERRORSRC = NRF_UARTE_ERROR_OVERRUN;
+	NRF_UARTE20->EVENTS_ERROR = 1u;
+	embac_device_on_irq(NRF54LM20_SERIAL20_IRQn);
+	assert(async_rx_calls == 1u && last_rx_status == EMBAC_ERROR_OVERFLOW);
+	assert(embac_uart_read_async(&uart, rx_buf, 4u, on_rx, NULL) == EMBAC_OK);
 	assert(embac_uart_abort(&uart, 10u) == EMBAC_OK);
-	assert(async_rx_calls == 1u && last_rx_status == EMBAC_ERROR_CANCELLED);
+	assert(async_rx_calls == 2u && last_rx_status == EMBAC_ERROR_CANCELLED);
 	assert(embac_uart_deinit(&uart) == EMBAC_OK);
 
 	/* TWIM21 controller write/read/NACK */
