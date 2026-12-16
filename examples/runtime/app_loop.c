@@ -1,0 +1,53 @@
+/* C11 runtime example; cooperative event loop, software timers, and
+ * ref-counted power management without an RTOS kernel. */
+#include <embac/runtime/loop.h>
+#include <embac/runtime/pm.h>
+#include <embac/runtime/timer.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+	embac_pm_t pm;
+	embac_loop_t loop;
+	embac_loop_item_t queue[16];
+	embac_timer_queue_t timers;
+	embac_timer_t periodic;
+	uint32_t ticks;
+} example_runtime_app_t;
+
+static void on_periodic_tick(void* user) {
+	example_runtime_app_t* app = user;
+	++app->ticks;
+}
+
+embac_status_t example_runtime_start(example_runtime_app_t* app,
+                                     embac_pm_enter_fn enter_sleep,
+                                     void* sleep_user, uint32_t period_ms) {
+	if (!app)
+		return EMBAC_ERROR_INVALID_CONFIGURATION;
+	*app = (example_runtime_app_t){0};
+
+	embac_status_t status = embac_pm_init(&app->pm, enter_sleep, sleep_user);
+	if (status != EMBAC_OK)
+		return status;
+
+	status = embac_loop_init(&app->loop, app->queue, 16u, embac_pm_idle,
+	                         &app->pm);
+	if (status != EMBAC_OK)
+		return status;
+
+	status = embac_timer_queue_init(&app->timers, &app->loop);
+	if (status != EMBAC_OK)
+		return status;
+
+	return embac_timer_start_periodic(&app->timers, &app->periodic, period_ms,
+	                                  on_periodic_tick, app);
+}
+
+/* Call from main() superloop; polls timers, drains queued callbacks, and drops
+ * into the deepest allowed sleep state when idle. */
+uint32_t example_runtime_step(example_runtime_app_t* app) {
+	uint32_t next_ms = embac_timer_queue_poll(&app->timers);
+	(void)embac_loop_run_once(&app->loop);
+	return next_ms;
+}

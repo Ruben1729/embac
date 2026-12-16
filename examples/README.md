@@ -10,11 +10,19 @@ The hardware documentation guided the peripheral categories. Examples use caller
 | [dma](dma/README.md) | Independent channel configuration and attachment to UART |
 | [gpio](gpio/README.md) | Input, push-pull output, and open-drain I/O |
 | [i2c](i2c/README.md) | Controller and target configuration |
+| [spi](spi/README.md) | Full-duplex SPI controller (`SPIM` EasyDMA on nRF54LM20A) |
+| [pwm](pwm/README.md) | Hardware PWM output and live duty updates |
+| [adc](adc/README.md) | Single-shot ADC sampling (`SAADC` on nRF54LM20A) |
+| [wdt](wdt/README.md) | Hardware watchdog timer start and feed |
+| [flash](flash/README.md) | Non-volatile Flash / RRAM erase and write |
 | [comparator](comparator/README.md) | Analog comparison with an internal DAC reference |
 | [dac](dac/README.md) | Internal-reference channel configuration |
 | [rcc](rcc/README.md) | Portable clock sources, crystals, dividers, and target frequencies |
 | [exti](exti/README.md) | External-interrupt input (STM32 EXTI / nRF GPIOTE) and bounded wait |
 | [bluetooth](bluetooth/README.md) | Unified Bluetooth LE peripheral GAP/GATT service (compiled when `EMBAC_BUILD_BLUETOOTH=ON`) |
+| [runtime](runtime/README.md) | Cooperative event loop, software timers, ref-counted PM, and tokenized binary logger |
+| [services](services/README.md) | Wear-leveled KV settings store and byte-stream CLI shell |
+| [nrf54lm20_bringup](nrf54lm20_bringup/main.c) | Standalone bootable Cortex-M33 bring-up image for nRF54LM20A |
 
 ## Configuration convention
 
